@@ -37,7 +37,9 @@ public class SettingsActivity extends Activity {
         l.setPadding(p, p, p, p);
         s.addView(l);
         setContentView(s);
+        if (b == null && getIntent().getBooleanExtra("photo", false)) photo();
     }
+    private void photo() { try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 3); } catch (android.content.ActivityNotFoundException e) { Toast.makeText(this, "No app on this phone can choose a photo", Toast.LENGTH_LONG).show(); } }
 
     @Override protected void onResume() { super.onResume(); draw(); }
 
@@ -70,7 +72,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void pick(String title, final String[] items, final String key) {
-        new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(items, app.prefs().getInt(key, 0), new DialogInterface.OnClickListener() {
+        new Ui.Ask(this).setTitle(title).setSingleChoiceItems(items, app.prefs().getInt(key, 0), new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int i) { app.prefs().edit().putInt(key, i).apply(); d.dismiss(); if (key.equals("theme")) recreate(); else draw(); }
         }).show();
     }
@@ -92,13 +94,13 @@ public class SettingsActivity extends Activity {
         row("Theme", Ui.THEMES[app.prefs().getInt("theme", 0)], new View.OnClickListener() { public void onClick(View v) { pick("Theme", Ui.THEMES, "theme"); } });
 
         row("Text size", App.ZOOMS[app.prefs().getInt("zoom", 1)], new View.OnClickListener() { public void onClick(View v) {
-            new AlertDialog.Builder(SettingsActivity.this).setTitle("Text size").setSingleChoiceItems(App.ZOOMS, app.prefs().getInt("zoom", 1), new DialogInterface.OnClickListener() {
+            new Ui.Ask(SettingsActivity.this).setTitle("Text size").setSingleChoiceItems(App.ZOOMS, app.prefs().getInt("zoom", 1), new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int i) { app.prefs().edit().putInt("zoom", i).apply(); d.dismiss(); draw(); } }).show();
         } });
         row("Translate pages to", App.LANGS[app.prefs().getInt("tl", 0)], new View.OnClickListener() { public void onClick(View v) { pick("Translate pages to", App.LANGS, "tl"); } });
 
         row("Home wallpaper", Walls.name(), new View.OnClickListener() { public void onClick(View v) {
-            Walls.choose(SettingsActivity.this, new Runnable() { public void run() { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 3); } }, new Runnable() { public void run() { recreate(); } });
+            Walls.choose(SettingsActivity.this, new Runnable() { public void run() { photo(); } }, new Runnable() { public void run() { recreate(); } });
         } });
         toggle("Match the wallpaper", "Quiet Owl takes its colours from your picture. With the theme on automatic it also turns light or dark to suit it.", "match", true);
 
@@ -112,7 +114,7 @@ public class SettingsActivity extends Activity {
         toggle("Warn about dangerous sites", java.text.NumberFormat.getInstance().format(app.threatCount()) + " sites reported for malware, scams or fake shops, and copies of well-known ones. Checked on this phone. Updated " + (th == 0 ? "with the app" : android.text.format.DateFormat.getMediumDateFormat(this).format(new Date(th))) + ".", "guard", true);
         toggle("Secure connections first", "Uses HTTPS when a site has it, and asks before opening one that does not", "https", true);
         row("Fingerprint protection", App.FINGERS[app.finger()], new View.OnClickListener() { public void onClick(View v) {
-            new AlertDialog.Builder(SettingsActivity.this).setTitle("Fingerprint protection").setSingleChoiceItems(App.FINGERS, app.finger(), new DialogInterface.OnClickListener() {
+            new Ui.Ask(SettingsActivity.this).setTitle("Fingerprint protection").setSingleChoiceItems(App.FINGERS, app.finger(), new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int i) { app.prefs().edit().putInt("finger", i).apply(); d.dismiss(); draw(); Toast.makeText(SettingsActivity.this, "Used from the next page you open", Toast.LENGTH_SHORT).show(); } }).show();
         } });
         toggle("Clean links", "Removes codes that track you from one site to another", "links", true);
@@ -130,7 +132,7 @@ public class SettingsActivity extends Activity {
         row("Items you have hidden", h.isEmpty() ? "None" : h.size() + ". Tap to manage.", new View.OnClickListener() { public void onClick(View v) { hidden(); } });
         final Set<String> off = app.set("off");
         row("Sites with protection off", off.isEmpty() ? "None" : android.text.TextUtils.join(", ", off), new View.OnClickListener() { public void onClick(View v) {
-            if (!off.isEmpty()) new AlertDialog.Builder(SettingsActivity.this).setMessage("Turn protection back on for every site?").setNegativeButton("Cancel", null).setPositiveButton("Turn on", new DialogInterface.OnClickListener() {
+            if (!off.isEmpty()) new Ui.Ask(SettingsActivity.this).setMessage("Turn protection back on for every site?").setNegativeButton("Cancel", null).setPositiveButton("Turn on", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) { app.prefs().edit().remove("off").apply(); app.applyUser(); BlockService.settingsChanged(); draw(); } }).show();
         } });
 
@@ -156,7 +158,7 @@ public class SettingsActivity extends Activity {
         final Set<String> perm = new java.util.TreeSet<String>();
         for (java.util.Map.Entry<String, ?> e : app.prefs().getAll().entrySet()) if (e.getKey().startsWith("perm:")) { String[] k = e.getKey().split(":"); if (k.length == 3) perm.add(k[1] + ": " + k[2] + (Integer.valueOf(1).equals(e.getValue()) ? " allowed" : " blocked")); }
         row("Site permissions", perm.isEmpty() ? "No site has asked yet" : perm.size() + " saved. Tap to see or reset.", new View.OnClickListener() { public void onClick(View v) {
-            if (!perm.isEmpty()) new AlertDialog.Builder(SettingsActivity.this).setTitle("Site permissions").setItems(perm.toArray(new String[0]), null).setNegativeButton("Close", null).setPositiveButton("Reset all", new DialogInterface.OnClickListener() {
+            if (!perm.isEmpty()) new Ui.Ask(SettingsActivity.this).setTitle("Site permissions").setItems(perm.toArray(new String[0]), null).setNegativeButton("Close", null).setPositiveButton("Reset all", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
                     android.content.SharedPreferences.Editor e = app.prefs().edit();
                     for (String k : app.prefs().getAll().keySet()) if (k.startsWith("perm:")) e.remove(k);
@@ -207,6 +209,10 @@ public class SettingsActivity extends Activity {
                     android.graphics.Bitmap b;
                     try { b = android.graphics.BitmapFactory.decodeStream(in, null, o); } finally { in.close(); }
                     if (b == null) throw new Exception("not a picture");
+                    in = getContentResolver().openInputStream(d.getData());
+                    int turn = 0;
+                    try { int e = new android.media.ExifInterface(in).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1); turn = e == 6 ? 90 : e == 3 ? 180 : e == 8 ? 270 : 0; } catch (java.io.IOException e) { /* no such note in the file */ } finally { in.close(); }
+                    if (turn != 0) { android.graphics.Matrix t = new android.graphics.Matrix(); t.postRotate(turn); b = android.graphics.Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), t, true); }
                     App.save(b, app.ownWall(), false);
                     app.prefs().edit().putInt("wall", App.WALL.length - 1).putString("wallhd", "").apply();
                     m = "Wallpaper set";
@@ -222,13 +228,13 @@ public class SettingsActivity extends Activity {
         if (a.length == 0) return;
         String[] t = new String[a.length];
         for (int i = 0; i < a.length; i++) t[i] = a[i].replace("\t", "\n");
-        new AlertDialog.Builder(this).setTitle("Tap an item to show it again").setItems(t, new DialogInterface.OnClickListener() {
+        new Ui.Ask(this).setTitle("Tap an item to show it again").setItems(t, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int i) { app.change("hide", a[i], false); draw(); }
         }).setNegativeButton("Close", null).show();
     }
 
     private void clear() {
-        new AlertDialog.Builder(this).setMessage("Clear history, cookies and saved page data? You will be signed out of sites in this app. Your saved sites, bookmarks and Watch later list stay.")
+        new Ui.Ask(this).setMessage("Clear history, cookies and saved page data? You will be signed out of sites in this app. Your saved sites, bookmarks and Watch later list stay.")
                 .setNegativeButton("Cancel", null).setPositiveButton("Clear", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
             CookieManager.getInstance().removeAllCookies(null);
             WebStorage.getInstance().deleteAllData();

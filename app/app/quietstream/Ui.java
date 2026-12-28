@@ -75,6 +75,22 @@ final class Ui {
         return FACE[i];
     }
 
+    /** A dialog whose buttons and choices wear the current colours. */
+    static final class Ask extends AlertDialog.Builder {
+        Ask(Context c) { super(c); }
+        @Override public AlertDialog create() {
+            final AlertDialog d = super.create();
+            d.setOnShowListener(new DialogInterface.OnShowListener() { public void onShow(DialogInterface x) {
+                for (int b : new int[]{DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_NEUTRAL}) if (d.getButton(b) != null) d.getButton(b).setTextColor(INK);
+                final android.widget.ListView l = d.getListView();
+                if (l == null || l.getChoiceMode() == android.widget.ListView.CHOICE_MODE_NONE) return;
+                for (int i = 0; i < l.getChildCount(); i++) mark(l.getChildAt(i));
+                l.setOnHierarchyChangeListener(new android.view.ViewGroup.OnHierarchyChangeListener() { public void onChildViewAdded(View p, View c) { mark(c); } public void onChildViewRemoved(View p, View c) { } });
+            } });
+            return d;
+        }
+        private static void mark(View v) { if (v instanceof android.widget.CheckedTextView) ((TextView) v).setCompoundDrawableTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{INK, MUTED})); }
+    }
     static TextView weight(TextView t, int w) { t.setTypeface(face(w)); return t; }
 
     /** Shrinks a label until its text (or its longest word) fits, whatever text size the phone uses. */
@@ -237,7 +253,7 @@ final class Ui {
         FrameLayout f = new FrameLayout(a);
         f.setPadding(dp(a, 20), dp(a, 8), dp(a, 20), 0);
         f.addView(e);
-        new AlertDialog.Builder(a).setTitle(title).setView(f).setNegativeButton("Cancel", null).setPositiveButton(ok, new DialogInterface.OnClickListener() {
+        new Ui.Ask(a).setTitle(title).setView(f).setNegativeButton("Cancel", null).setPositiveButton(ok, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) { String s = e.getText().toString().trim(); if (!s.isEmpty()) cb.got(s); }
         }).show();
     }

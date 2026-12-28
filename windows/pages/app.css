@@ -55,6 +55,8 @@ button.week{width:fit-content;border-radius:12px;padding:8px 12px;margin:-8px -1
 .week{display:flex;gap:10px;align-items:center;color:var(--dim)}.week b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .wall{--dim:#e2e0da}.wall h2,.wall .site>span,.wall .week,.wall .top .btn{color:#fff;text-shadow:0 1px 6px #000a}.wall .card,.wall .find{--dim:#b5b3ac}.light .wall .card,.light .wall .find{--dim:#5a5d61}.wall .site:hover{background:#0005}.wall .week b{color:var(--amber)}.wall .top .btn{background:#0006}.light .wall .tile.add{--dim:#5a5d61}.wall .site>span.tile.add{color:var(--dim);text-shadow:none}
 .wall.pale .week,.wall.pale .top>.dim{color:#26282a}.wall.pale h2,.wall.pale .site>span:last-of-type,.wall.pale .week{color:#17191a;text-shadow:0 0 8px #fffb,0 0 2px #fff8}.wall.pale .week b{color:inherit}.wall.pale .top .btn{background:#fffc;color:#17191a;text-shadow:none}.wall.pale .site:hover,.wall.pale button.week:hover{background:#fff7}
+/* over a picture, text sits on frosted glass, so it stays readable whatever is behind it */
+.wall .in>:not(.find){background:#0b0c0d80;backdrop-filter:blur(20px) saturate(1.3);border-radius:22px;padding:16px 24px}.wall .in>.week{margin:0;padding:10px 16px;border-radius:14px}.wall .in>button.week:hover{background:#0b0c0da6}.wall.pale .in>:not(.find){background:#ffffff94}.wall.pale .in>button.week:hover{background:#ffffffc4}
 .private .in{max-width:620px}
 
 /* library and settings */

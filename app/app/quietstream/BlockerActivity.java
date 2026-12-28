@@ -146,7 +146,7 @@ public class BlockerActivity extends Activity {
     }
 
     private void host(final String h, String what) {
-        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(h).setNegativeButton("Close", null);
+        AlertDialog.Builder b = new Ui.Ask(this).setTitle(h).setNegativeButton("Close", null);
         if (what.equals("blocked")) b.setMessage("Allow this server if something you need stopped working.").setPositiveButton("Always allow", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) { app.change("allow", h, true); draw(); }
         });

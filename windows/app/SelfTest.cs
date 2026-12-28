@@ -38,6 +38,7 @@ namespace QuietOwl {
                     Func<Func<bool>, int, Task<bool>> until = async (f, ms) => { for (int i = 0; i < ms / 100; i++) { if (f()) return true; await Task.Delay(100); } return f(); };
                     Func<string, Task<string>> js = async s => cur.Core == null ? "none" : (await cur.Core.ExecuteScriptAsync(s)).Trim('"').Replace("\\\"", "\"");
                     await until(() => cur != null && cur.Core != null && !cur.Loading, 15000); await Task.Delay(1500); Tab t = cur;
+                    for (int i = 0; i < 40 && await js("document.querySelectorAll('.site').length") != "5"; i++) await Task.Delay(100);
                     ok("home page", await js("document.querySelectorAll('.site').length") == "5", await js("location.href+' '+document.body.innerText.slice(0,60)")); await Pic(dir, "1 home");
                     string a = "http://site.test:" + port + "/", part = Environment.GetEnvironmentVariable("QO_PART") ?? ""; Func<string, bool> run = x => part == "" || part == x;
                     if (run("base")) {
@@ -64,9 +65,20 @@ namespace QuietOwl {
                         ok("colours follow the wallpaper", Ui.Hue >= 0, all); Page("settings", false); await until(() => t.Url.EndsWith("settings") && !t.Loading, 5000); await Task.Delay(600); ok("pages use them too", (await js("getComputedStyle(document.documentElement).getPropertyValue('--amber')")).Contains(Css(Ui.ACCENT)), null);
                         await js("document.querySelector('.walls').scrollIntoView({block:'center'})"); await Task.Delay(300); await Pic(dir, "23 chooser");
                         await js("document.querySelector('[data-set=match]').click()"); ok("matching can be turned off", await until(() => Ui.Hue < 0, 4000), null); store.Set("match", null); Wall(null); ok("no wallpaper, standard colours", Css(Ui.ACCENT) == "#f4b544", Css(Ui.ACCENT));
+                        string from = Environment.GetEnvironmentVariable("QO_WALL");      // folder address with the full pictures
+                        if (from != null) {
+                            pics.Base = from; Page("settings", false); await until(() => t.Url.EndsWith("settings") && !t.Loading, 5000); await Task.Delay(500); await js("document.querySelector('.walls.hd').scrollIntoView({block:'center'})"); await Task.Delay(500); await Pic(dir, "24 free pictures"); int got = 0; string moods = "";
+                            foreach (var p in pics.All.ToArray()) { await js("document.querySelector('[data-wall=" + p.id + "]').click()"); if (await until(() => store.Str("wall", "") == p.id && pics.Busy == null, 15000)) got++; moods += p.id + " " + Ui.Hue + (Ui.Light ? " light; " : " dark; "); Page("home", false); await until(() => t.Url.EndsWith("home") && !t.Loading, 5000); await Task.Delay(600); await Pic(dir, "25 " + p.id); Page("settings", false); await until(() => t.Url.EndsWith("settings") && !t.Loading, 5000); await Task.Delay(300); }
+                            ok("every free picture downloads and applies", got == pics.All.Count && got > 0, got + ": " + moods);
+                        }
+                        // own photo: turned upright, and a second one replaces the first
+                        string shot = Path.Combine(store.Dir, "shot.jpg");
+                        using (var b = new Bitmap(400, 200)) { using (var g = Graphics.FromImage(b)) { g.Clear(Color.Red); g.FillRectangle(Brushes.Blue, 0, 0, 200, 200); } var tag = (System.Drawing.Imaging.PropertyItem)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(System.Drawing.Imaging.PropertyItem)); tag.Id = 0x112; tag.Type = 3; tag.Len = 2; tag.Value = new byte[] { 6, 0 }; b.SetPropertyItem(tag); b.Save(shot, System.Drawing.Imaging.ImageFormat.Jpeg); }
+                        OwnPhoto(shot); bool up; using (var i = Image.FromFile(pics.Find("own"))) using (var b = new Bitmap(i)) up = b.Width == 200 && b.Height == 400 && b.GetPixel(100, 50).B > 150 && b.GetPixel(100, 350).R > 150; ok("a sideways photo is turned upright", up, null);
+                        long one = OwnStamp(); await Task.Delay(30); OwnPhoto(shot); ok("a new photo replaces the old one on screen", OwnStamp() != one && State("home", false, null).Contains(OwnStamp() + ""), null); File.Delete(pics.Find("own")); WallMood(); ok("a missing photo falls back to no wallpaper", store.Str("wall", "") == "", null); Wall(null);
                         // free pictures: fetched from a stand-in server, and refused when they are not the promised file
                         if (pics.All.Count > 0) {
-                            var p = pics.All[0]; string real = pics.Base, sum = p.sum; pics.Base = a + "wall-"; p.sum = "00"; PickWall(p.id, () => { }); await until(() => pics.Busy == null, 8000); await Task.Delay(300); ok("a wrong picture is refused", pics.Find(p.id) == null && store.Str("wall", "") == "", null); p.sum = sum; pics.Base = real;
+                            var p = pics.All[0]; string real = pics.Base, sum = p.sum; if (pics.Find(p.id) != null) File.Delete(pics.Find(p.id)); pics.Base = a + "wall-"; p.sum = "00"; PickWall(p.id, () => { }); await until(() => pics.Busy == null, 8000); await Task.Delay(300); ok("a wrong picture is refused", pics.Find(p.id) == null && store.Str("wall", "") == "", null); p.sum = sum; pics.Base = real;
                         }
                     }
                     if (run("web")) {
@@ -82,14 +94,14 @@ namespace QuietOwl {
                     var pv = Open(a, true, true); ok("private tab", await until(() => pv.Core != null, 10000) && pv.Core.Profile.IsInPrivateModeEnabled, null); await Task.Delay(1000); Close(pv);
                     ok("problems file", !File.Exists(Path.Combine(store.Dir, "problems.txt")), File.Exists(Path.Combine(store.Dir, "problems.txt")) ? File.ReadAllText(Path.Combine(store.Dir, "problems.txt")) : null);
                 } catch (Exception x) { ok("stopped early", false, x.ToString()); }
-                log.AppendLine(n + " checks, " + bad + " failed"); File.WriteAllText(Path.Combine(dir, "report.txt"), log.ToString()); srv.Stop(); Environment.Exit(bad);
+                log.AppendLine(n + " checks, " + bad + " failed"); File.WriteAllText(Path.Combine(dir, "report.txt"), log.ToString()); srv.Stop(); Environment.ExitCode = bad; installing = true; Close();
             };
         }
         /** The features new in 1.3. */
         async Task TestNew(Tab t, string a, string dir, Action<string, bool, string> ok, Func<Func<bool>, int, Task<bool>> until, Func<string, Task<string>> js) {
             // menus: a press inside the page, which Windows Forms never hears about
-            Cursor.Position = PointToScreen(new Point(ClientSize.Width / 3, ClientSize.Height * 2 / 3)); Do("more"); await Task.Delay(400); bool was = MenuLook.IsOpen; await Pic(dir, "6 menu"); Do("more"); await Task.Delay(300); if (GetAncestor(WindowFromPoint(Cursor.Position), 2) == Handle) { mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); } else Log("another window is in the way: no click made"); ok("menu closes on a click in the page", was && await until(() => !MenuLook.IsOpen, 1500), "was open " + was);
-            int shut = 0, tries = 0; for (int i = 0; i < 25; i++) { Do("more"); await Task.Delay(120 + i * 3); if (!MenuLook.IsOpen || GetAncestor(WindowFromPoint(Cursor.Position), 2) != Handle) { MenuLook.CloseOpen(); await Task.Delay(280); continue; } tries++; mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); if (await until(() => !MenuLook.IsOpen, 400)) shut++; MenuLook.CloseOpen(); await Task.Delay(60); } ok("even the quickest taps close it", tries > 15 && shut == tries, shut + " of " + tries);
+            TopMost = true; Cursor.Position = PointToScreen(new Point(ClientSize.Width / 3, ClientSize.Height * 2 / 3)); Do("more"); await Task.Delay(400); bool was = MenuLook.IsOpen; await Pic(dir, "6 menu"); Do("more"); await Task.Delay(300); if (GetAncestor(WindowFromPoint(Cursor.Position), 2) == Handle) { mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); } else Log("another window is in the way: no click made"); ok("menu closes on a click in the page", was && await until(() => !MenuLook.IsOpen, 1500), "was open " + was);
+            int shut = 0, tries = 0; for (int i = 0; i < 25; i++) { Do("more"); await Task.Delay(120 + i * 3); if (!MenuLook.IsOpen || GetAncestor(WindowFromPoint(Cursor.Position), 2) != Handle) { MenuLook.CloseOpen(); await Task.Delay(280); continue; } tries++; mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); if (await until(() => !MenuLook.IsOpen, 400)) shut++; MenuLook.CloseOpen(); await Task.Delay(60); } ok("even the quickest taps close it", tries > 15 && shut == tries, shut + " of " + tries); TopMost = false;
             // bookmarks bar
             store.SetMark(null, a + "two", "Second page", ""); store.SetMark(null, "https://archive.org/", "Internet Archive", "Reading"); store.SetMark(null, "https://en.wikipedia.org/", "Wikipedia", "Reading"); for (int i = 0; i < 16; i++) store.SetMark(null, "https://example.com/" + i, "Bookmark number " + i, ""); await Task.Delay(400);
             ok("bookmarks bar", marks.Visible && marks.Top == top.Bottom && marks.Count == 18 && marks.Shown > 3 && marks.Shown < 18 && t.Web.Top == marks.Bottom, marks.Shown + " of " + marks.Count); await Pic(dir, "7 bookmarks bar"); marks.Open(a + "two", "here"); ok("bookmark opens", await until(() => t.Url.EndsWith("/two") && !t.Loading, 8000), t.Url);

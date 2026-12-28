@@ -9,7 +9,7 @@ pack() {
   $CSC $APP -target:winexe -platform:x64 -optimize+ -win32icon:app/owl.ico -win32manifest:app/app.manifest -out:dist/QuietOwl.exe engine/Shim.cs engine/gen/*.cs app/*.cs || return 1
   cp app/app.config dist/QuietOwl.exe.config; cp lib/*.dll dist/
   cp -r $B/lists $B/threats $B/res $B/lists.txt $B/threats.txt $B/resindex.txt $B/scriptlets.dat $B/page.js $B/readability.js dist/data/; rm -f dist/data/lists/ub_filters-mobile.txt
-  cp pages/bridge.js dist/data/; cp pages/{app.html,app.js,app.css,icons.js,owl.png} dist/data/pages/; cp $B/font/*.ttf dist/data/pages/font/; cp $B/wall/*.jpg dist/data/pages/wall/
+  cp pages/bridge.js dist/data/; cp pages/{app.html,app.js,app.css,icons.js,owl.png} dist/data/pages/; cp $B/font/*.ttf dist/data/pages/font/; cp $B/wall/*.jpg $B/wall/hd.json dist/data/pages/wall/
   cp /home/claude/qs/test/v.webm dist/data/test.webm
   cp /home/claude/qs/LICENSE.txt dist/; cp NOTICE.md dist/ 2>/dev/null
 }

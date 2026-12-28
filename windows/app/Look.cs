@@ -80,12 +80,27 @@ namespace QuietOwl {
         internal Pictures pics;
         /** Reads the chosen wallpaper's colours once and remembers them. */
         void WallMood() {
-            string w = store.Str("wall", ""), f = pics.Find(w); if (f == null) { if (w != "" && w != "own") store.Set("wall", null); store.Set("wall.mood", null); return; }
+            string w = store.Str("wall", ""), f = pics.Find(w); if (f == null) { if (w != "") store.Set("wall", null); store.Set("wall.mood", null); return; }
             string key = w + " " + File.GetLastWriteTimeUtc(f).Ticks; if (store.Str("wall.mood", "").StartsWith(key + " ")) return;
             try { var m = Look.Read(f); store.Set("wall.mood", key + " " + m.Hue + " " + (int)Math.Round(m.Light * 100)); } catch (Exception) { store.Set("wall.mood", null); }
         }
         /** Applies a wallpaper everywhere: colours, window and every open page of our own. */
         void Wall(string id) { store.Set("wall", id); WallMood(); Restyle(); Own_(); }
+        /** Keeps a copy of the person's own photo: upright, no larger than a 4K screen, and without the place and time stored in it. */
+        internal void OwnPhoto(string file) {
+            string to = Path.Combine(store.Dir, "wall.jpg");
+            using (var i = Image.FromFile(file)) {
+                if (i.PropertyIdList.Contains(0x112)) { int e = i.GetPropertyItem(0x112).Value[0]; if (e == 3) i.RotateFlip(RotateFlipType.Rotate180FlipNone); else if (e == 6) i.RotateFlip(RotateFlipType.Rotate90FlipNone); else if (e == 8) i.RotateFlip(RotateFlipType.Rotate270FlipNone); }
+                double k = Math.Min(1, 3840.0 / Math.Max(i.Width, i.Height)); int w = Math.Max(1, (int)(i.Width * k)), h = Math.Max(1, (int)(i.Height * k));
+                using (var b = new Bitmap(w, h, PixelFormat.Format24bppRgb)) {
+                    using (var g = Graphics.FromImage(b)) { g.Clear(Color.White); g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality; g.DrawImage(i, 0, 0, w, h); }
+                    using (var q = new EncoderParameters(1)) { q.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 90L); b.Save(to + ".new", ImageCodecInfo.GetImageEncoders().First(x => x.FormatID == ImageFormat.Jpeg.Guid), q); }
+                }
+            }
+            if (File.Exists(to)) File.Delete(to); File.Move(to + ".new", to); Wall("own");
+        }
+        /** Changes when the own photo does, so an open page never keeps showing the old one. */
+        long OwnStamp() { string f = Path.Combine(store.Dir, "wall.jpg"); return File.Exists(f) ? File.GetLastWriteTimeUtc(f).Ticks / 10000 : 0; }
         void Own_() { foreach (Tab t in tabs) if (t != null && t.Core != null && t.Own) t.Core.PostWebMessageAsJson("{\"page\":\"again\"}"); }
         async void PickWall(string id, Action again) {
             var p = pics.All.Find(x => x.id == id); if (id != "" && p == null && pics.Find(id) == null) return;

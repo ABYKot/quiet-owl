@@ -67,7 +67,7 @@ final class Walls {
     }
     static Bitmap load(int shrink) {
         BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inPreferredConfig = Bitmap.Config.RGB_565;
+        o.inPreferredConfig = shrink > 1 ? Bitmap.Config.RGB_565 : Bitmap.Config.ARGB_8888;      // full colour on screen, or night skies show bands
         o.inSampleSize = shrink;
         Pic p = hd();
         String w = App.WALL[drawn()];
@@ -105,8 +105,8 @@ final class Walls {
         int p = Ui.dp(a, 16);
         l.setPadding(p, Ui.dp(a, 8), p, p);
         s.addView(l);
-        final AlertDialog d = new AlertDialog.Builder(a).setTitle("Home wallpaper").setView(s).setNegativeButton("Close", null).create();
-        if (!all().isEmpty()) l.addView(Ui.text(a, "Real pictures in high resolution, free for everyone to use. A picture is fetched when you pick it.", 14, Ui.MUTED));
+        final AlertDialog d = new Ui.Ask(a).setTitle("Home wallpaper").setView(s).setNegativeButton("Close", null).create();
+        if (!all().isEmpty()) l.addView(Ui.text(a, "Real pictures in high resolution, free for everyone to use. These are small previews. Tap one you like to download it.", 14, Ui.MUTED));
         List<View> v = new ArrayList<View>();
         final Pic now = hd();
         for (final Pic x : all()) {
@@ -114,11 +114,11 @@ final class Walls {
             Bitmap b = null;
             try { b = asset(x.id + "-s", null); } catch (IOException e) { /* plain tile */ }
             final TextView[] note = new TextView[1];
-            final FrameLayout t = tile(a, b, x.name, have ? null : String.format("%.1f MB", x.size / 1048576f), x == now, note);
+            final FrameLayout t = tile(a, b, x.name, have ? null : String.format("Download %.1f MB", x.size / 1048576f), x == now, note);
             t.setOnClickListener(new View.OnClickListener() { public void onClick(View w) {
                 if (have) { use(0, x.id); d.dismiss(); done.run(); return; }
                 if (busy != null) return;
-                note[0].setText("Getting it\u2026");
+                note[0].setText("Downloading\u2026");
                 fetch(x, new App.Done() { public void done(String m) {
                     if (m == null) use(0, x.id);
                     if (a.isDestroyed()) return;
@@ -137,8 +137,8 @@ final class Walls {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inSampleSize = 4;
             try { b = App.WALL[i].isEmpty() ? null : App.WALL[i].equals("own") ? App.me.ownWall().exists() ? BitmapFactory.decodeFile(App.me.ownWall().getPath(), o) : null : asset(App.WALL[i], o); } catch (IOException e) { /* plain tile */ }
-            FrameLayout t = tile(a, b, App.WALLS[i], null, now == null && drawn() == i, new TextView[1]);
-            t.setOnClickListener(new View.OnClickListener() { public void onClick(View w) { d.dismiss(); if (App.WALL[n].equals("own")) own.run(); else { use(n, ""); done.run(); } } });
+            FrameLayout t = tile(a, b, App.WALL[i].equals("own") && now == null && drawn() == i ? "Change your photo" : App.WALLS[i], null, now == null && drawn() == i, new TextView[1]);
+            t.setOnClickListener(new View.OnClickListener() { public void onClick(View w) { d.dismiss(); if (App.WALL[n].equals("own") && (!App.me.ownWall().exists() || now == null && drawn() == n)) own.run(); else { use(n, ""); done.run(); } } });
             v.add(t);
         }
         grid(a, l, v);

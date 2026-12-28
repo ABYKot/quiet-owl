@@ -9,11 +9,11 @@ InstallDirRegKey HKCU "Software\Quiet Owl" "Folder"
 SetCompressor /SOLID lzma
 ManifestDPIAware true
 !define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\Quiet Owl"
-VIProductVersion 1.3.0.0
+VIProductVersion 1.4.0.0
 VIAddVersionKey ProductName "Quiet Owl"
 VIAddVersionKey FileDescription "Quiet Owl setup"
-VIAddVersionKey FileVersion "1.3"
-VIAddVersionKey ProductVersion "1.3"
+VIAddVersionKey FileVersion "1.4"
+VIAddVersionKey ProductVersion "1.4"
 VIAddVersionKey LegalCopyright "GPL-3.0"
 !define MUI_ICON app/owl.ico
 !define MUI_UNICON app/owl.ico
@@ -68,6 +68,8 @@ FunctionEnd
 
 Section
   Call Closed
+  ; tells Quiet Owl to stay closed until every file is in place
+  System::Call 'kernel32::CreateMutexW(p 0, i 0, w "QuietOwlSetup") p .R9'
   SetOutPath "$INSTDIR"
   ; only ever clears a folder that already holds Quiet Owl
   IfFileExists "$INSTDIR\QuietOwl.exe" 0 +2
@@ -81,7 +83,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Quiet Owl" "Folder" "$INSTDIR"
   WriteRegStr HKCU "${UN}" "DisplayName" "Quiet Owl"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.3"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.4"
   WriteRegStr HKCU "${UN}" "Publisher" "AYK Dev Arena"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\QuietOwl.exe"
   WriteRegStr HKCU "${UN}" "InstallLocation" "$INSTDIR"
@@ -91,11 +93,18 @@ Section
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKCU "${UN}" "EstimatedSize" "$0"
+  System::Call 'kernel32::CloseHandle(p R9)'
+  ; someone tried to open it meanwhile, or the update was asked to open it again
+  ReadRegDWORD $2 HKCU "Software\Quiet Owl" "Reopen"
+  DeleteRegValue HKCU "Software\Quiet Owl" "Reopen"
+  StrCmp $2 1 reopen
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "/REOPEN" $1
-  IfErrors +2 0
+  IfErrors done
+  reopen:
   Exec '"$INSTDIR\QuietOwl.exe"'
+  done:
 SectionEnd
 
 Section Uninstall

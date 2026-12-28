@@ -266,7 +266,7 @@ public class MainActivity extends Activity {
             w.destroy();
         }
         if (store == null) {
-            new AlertDialog.Builder(this).setTitle("Private tabs need an update").setMessage("Update Android System WebView from the Play Store, then restart this app. Until then private tabs could share cookies with your other tabs, so they are switched off.").setPositiveButton("Close", null).show();
+            new Ui.Ask(this).setTitle("Private tabs need an update").setMessage("Update Android System WebView from the Play Store, then restart this app. Until then private tabs could share cookies with your other tabs, so they are switched off.").setPositiveButton("Close", null).show();
             return;
         }
         newPage();
@@ -559,7 +559,7 @@ public class MainActivity extends Activity {
         final List<String> l = new ArrayList<String>(groups);
         l.add("New group");
         if (!t.group.isEmpty()) l.add("Remove from group");
-        new AlertDialog.Builder(this).setTitle("Move tab to").setItems(l.toArray(new String[0]), new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int i) {
+        new Ui.Ask(this).setTitle("Move tab to").setItems(l.toArray(new String[0]), new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int i) {
             String x = l.get(i);
             if (i == l.size() - (t.group.isEmpty() ? 1 : 2)) Ui.ask(MainActivity.this, "New group", "Group name", "", "Create", new Ui.Text() { public void got(String s) { t.group = s.replaceAll("[\\t\\n]", " "); remember(); showTabs(); } });
             else { t.group = x.equals("Remove from group") && i == l.size() - 1 ? "" : x; remember(); showTabs(); }
@@ -594,7 +594,7 @@ public class MainActivity extends Activity {
     }
 
     private void clearHistory() {
-        new AlertDialog.Builder(this).setTitle("Clear all history?")
+        new Ui.Ask(this).setTitle("Clear all history?")
                 .setMessage("Every page in this list is removed, and so is the \u201cPick up where you left off\u201d card. You stay signed in to sites. Your bookmarks and Watch later list stay.")
                 .setNegativeButton("Cancel", null).setPositiveButton("Clear all", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
             app.db.remove(null);
@@ -971,7 +971,7 @@ public class MainActivity extends Activity {
 
     private void sleepMenu() {
         final int[] min = {0, 15, 30, 45, 60, 90, -1};
-        new AlertDialog.Builder(this).setTitle(sleepAt == 0 && !sleepEnd ? "Pause the video after" : "Sleep timer: " + sleepText()).setItems(new String[]{"Off", "15 minutes", "30 minutes", "45 minutes", "1 hour", "1 hour 30 minutes", "End of this video"}, new DialogInterface.OnClickListener() {
+        new Ui.Ask(this).setTitle(sleepAt == 0 && !sleepEnd ? "Pause the video after" : "Sleep timer: " + sleepText()).setItems(new String[]{"Off", "15 minutes", "30 minutes", "45 minutes", "1 hour", "1 hour 30 minutes", "End of this video"}, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int i) {
                 sleepEnd = min[i] < 0;
                 sleepAt = min[i] > 0 ? android.os.SystemClock.elapsedRealtime() + min[i] * 60000L : 0;
@@ -1475,7 +1475,7 @@ public class MainActivity extends Activity {
         b.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         c.addView(a);
         c.addView(b);
-        new AlertDialog.Builder(this).setTitle("Change site").setView(c).setNegativeButton("Cancel", null).setNeutralButton("Move to first", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { put(s, s, true); } })
+        new Ui.Ask(this).setTitle("Change site").setView(c).setNegativeButton("Cancel", null).setNeutralButton("Move to first", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { put(s, s, true); } })
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
             String u = Ui.url(b.getText().toString()), n = a.getText().toString().trim();
             if (u == null) { Toast.makeText(MainActivity.this, "Enter a web address, such as example.com", Toast.LENGTH_LONG).show(); return; }
@@ -1491,7 +1491,7 @@ public class MainActivity extends Activity {
     }
 
     private void removeSite(final String[] s) {
-        new AlertDialog.Builder(this).setMessage("Remove " + s[0] + " from your sites?").setNegativeButton("Keep", null).setPositiveButton("Remove", new DialogInterface.OnClickListener() {
+        new Ui.Ask(this).setMessage("Remove " + s[0] + " from your sites?").setNegativeButton("Keep", null).setPositiveButton("Remove", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 List<String[]> l = app.sites();
                 for (int i = l.size() - 1; i >= 0; i--) if (Arrays.equals(l.get(i), s)) l.remove(i);
@@ -1651,7 +1651,7 @@ public class MainActivity extends Activity {
             sheetRow(c, R.drawable.ic_reader, "Reader view", null, new Runnable() { public void run() { openReader(); } });
             sheetRow(c, R.drawable.ic_search, "Find on page", null, new Runnable() { public void run() { closeReader(); findBar.setVisibility(View.VISIBLE); findText.requestFocus(); ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(findText, 0); } });
             sheetRow(c, R.drawable.ic_textsize, "Text size", App.ZOOMS[app.prefs().getInt("zoom", 1)], new Runnable() { public void run() {
-                new AlertDialog.Builder(MainActivity.this).setTitle("Text size").setSingleChoiceItems(App.ZOOMS, app.prefs().getInt("zoom", 1), new DialogInterface.OnClickListener() {
+                new Ui.Ask(MainActivity.this).setTitle("Text size").setSingleChoiceItems(App.ZOOMS, app.prefs().getInt("zoom", 1), new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) {
                         app.prefs().edit().putInt("zoom", w).apply();
                         for (Tab t : tabs) if (t.web != null) t.web.getSettings().setTextZoom(app.zoom());
@@ -1670,7 +1670,7 @@ public class MainActivity extends Activity {
             } });
             sheetRow(c, R.drawable.ic_hide, "Hide an ad", null, new Runnable() { public void run() { startPick(); } });
             sheetRow(c, R.drawable.ic_skip, "Video controls", new String[]{"Automatic", "Always", "Never"}[app.skipMode(site)], new Runnable() { public void run() {
-                new AlertDialog.Builder(MainActivity.this).setTitle("Video controls on " + site).setSingleChoiceItems(SettingsActivity.SKIP, app.skipMode(site), new DialogInterface.OnClickListener() {
+                new Ui.Ask(MainActivity.this).setTitle("Video controls on " + site).setSingleChoiceItems(SettingsActivity.SKIP, app.skipMode(site), new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) { skipMode(w); d.dismiss(); }
                 }).show();
             } });
@@ -1686,14 +1686,13 @@ public class MainActivity extends Activity {
         if (on) sheetRow(c, R.drawable.ic_qr, "Scan QR code", null, new Runnable() { public void run() { scan(); } });
         menuRule(c);
         sheetRow(c, R.drawable.ic_theme, "Theme", Ui.THEMES[app.prefs().getInt("theme", 0)], new Runnable() { public void run() {
-            new AlertDialog.Builder(MainActivity.this).setTitle("Theme").setSingleChoiceItems(Ui.THEMES, app.prefs().getInt("theme", 0), new DialogInterface.OnClickListener() {
+            new Ui.Ask(MainActivity.this).setTitle("Theme").setSingleChoiceItems(Ui.THEMES, app.prefs().getInt("theme", 0), new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) { app.prefs().edit().putInt("theme", w).apply(); d.dismiss(); restyle(); }
             }).show();
         } });
         if (!on) sheetRow(c, R.drawable.ic_wall, "Wallpaper", Walls.name(), new Runnable() { public void run() {
             Walls.choose(MainActivity.this, new Runnable() { public void run() {
-                if (app.ownWall().exists()) { app.prefs().edit().putInt("wall", App.WALL.length - 1).putString("wallhd", "").apply(); newWall(); }
-                else tell("Choose a photo under Settings, Home wallpaper", null);
+                startActivity(new Intent(MainActivity.this, SettingsActivity.class).putExtra("photo", true));
             } }, new Runnable() { public void run() { newWall(); } });
         } });
         sheetRow(c, R.drawable.ic_shield, "Safety check", null, new Runnable() { public void run() { startActivity(new Intent(MainActivity.this, SafetyActivity.class)); } });
@@ -1751,7 +1750,7 @@ public class MainActivity extends Activity {
         b.setAdapter(new android.widget.ArrayAdapter<String>(this, android.R.layout.simple_dropdown_item_1line, names));
         c.addView(b);
         if (!names.isEmpty()) c.addView(Ui.text(this, "Folders: " + TextUtils.join(", ", names), 13, Ui.MUTED));
-        AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle(id == 0 ? "Add bookmark" : "Edit bookmark").setView(c).setNegativeButton("Cancel", null).setPositiveButton("Save", new DialogInterface.OnClickListener() {
+        AlertDialog.Builder d = new Ui.Ask(this).setTitle(id == 0 ? "Add bookmark" : "Edit bookmark").setView(c).setNegativeButton("Cancel", null).setPositiveButton("Save", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 String n = a.getText().toString().trim(), f = b.getText().toString().trim();
                 app.db.mark(id, url, n.isEmpty() ? Hosts.of(url) : n, f);
@@ -1819,7 +1818,7 @@ public class MainActivity extends Activity {
         final String u = web.getUrl();
         final Runnable go = new Runnable() { public void run() { nextPriv = tab.priv; openNew("https://translate.google.com/translate?sl=auto&tl=" + app.lang() + "&u=" + Uri.encode(u)); } };
         if (app.prefs().getBoolean("tlok", false) && !tab.priv) { go.run(); return; }
-        new AlertDialog.Builder(this).setTitle("Translate with Google?").setMessage("This page's address is sent to Google Translate, which opens a translated copy in a new tab. Pages that need you to sign in will not work.")
+        new Ui.Ask(this).setTitle("Translate with Google?").setMessage("This page's address is sent to Google Translate, which opens a translated copy in a new tab. Pages that need you to sign in will not work.")
                 .setNegativeButton("Cancel", null).setPositiveButton("Translate", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { app.prefs().edit().putBoolean("tlok", true).apply(); go.run(); } }).show();
     }
 
@@ -1919,7 +1918,7 @@ public class MainActivity extends Activity {
 
     private void scanned(final String s) {
         final String u = Ui.url(s);
-        new AlertDialog.Builder(this).setTitle(u != null ? "Open this link?" : "QR code text").setMessage(s.length() > 600 ? s.substring(0, 600) + "…" : s).setNegativeButton("Close", null)
+        new Ui.Ask(this).setTitle(u != null ? "Open this link?" : "QR code text").setMessage(s.length() > 600 ? s.substring(0, 600) + "…" : s).setNegativeButton("Close", null)
                 .setNeutralButton("Copy", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("QR code", s)); tell("Copied", null); } })
                 .setPositiveButton(u != null ? "Open" : "Search", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { openNew(u != null ? u : app.searchUrl(s)); } }).show();
     }
@@ -1942,7 +1941,7 @@ public class MainActivity extends Activity {
         } };
         if (saved == 1) { sys.run(); return; }
         final boolean[] done = {false};
-        new AlertDialog.Builder(this).setTitle(host + " wants to use your " + kind).setPositiveButton("Allow", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { done[0] = true; if (!t.priv) app.prefs().edit().putInt(key, 1).apply(); sys.run(); } })
+        new Ui.Ask(this).setTitle(host + " wants to use your " + kind).setPositiveButton("Allow", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { done[0] = true; if (!t.priv) app.prefs().edit().putInt(key, 1).apply(); sys.run(); } })
                 .setNeutralButton("Only this time", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { done[0] = true; sys.run(); } })
                 .setNegativeButton("Block", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { done[0] = true; if (!t.priv) app.prefs().edit().putInt(key, 2).apply(); no.run(); } })
                 .setOnDismissListener(new DialogInterface.OnDismissListener() { public void onDismiss(DialogInterface d) { if (!done[0]) no.run(); } }).show();
@@ -1984,7 +1983,7 @@ public class MainActivity extends Activity {
     private void share(String u) { u = tidy(u); startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), null)); }
 
     private void linkMenu(final String u) {
-        new AlertDialog.Builder(this).setTitle(u.length() > 120 ? u.substring(0, 120) + "…" : u).setItems(new String[]{"Open in new tab", "Copy link", "Share link", "Add to Watch later"}, new DialogInterface.OnClickListener() {
+        new Ui.Ask(this).setTitle(u.length() > 120 ? u.substring(0, 120) + "…" : u).setItems(new String[]{"Open in new tab", "Copy link", "Share link", "Add to Watch later"}, new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 if (w == 0) { nextPriv = tab != null && tab.priv; openNew(u); }
                 else if (w == 1) { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Link", tidy(u))); tell("Link copied", null); }
@@ -1997,7 +1996,7 @@ public class MainActivity extends Activity {
     private void download(final String u, final String agent, String disposition, String mime, long size) {
         if (!u.startsWith("http")) { tell("This page's download type is not supported", null); return; }
         if (app.engine.threat(Hosts.of(u))) {
-            new AlertDialog.Builder(this).setTitle("Dangerous download stopped").setMessage(Hosts.of(u) + " is on a list of sites reported for malware or scams.").setPositiveButton("Close", null).show();
+            new Ui.Ask(this).setTitle("Dangerous download stopped").setMessage(Hosts.of(u) + " is on a list of sites reported for malware or scams.").setPositiveButton("Close", null).show();
             return;
         }
         String raw = URLUtil.guessFileName(u, disposition, mime);
@@ -2006,7 +2005,7 @@ public class MainActivity extends Activity {
         StringBuilder m = new StringBuilder(name).append("\nfrom ").append(Hosts.of(u));
         if (size > 0) m.append("\n").append(android.text.format.Formatter.formatFileSize(this, size));
         for (String x : k.why) m.append("\n\n").append(x);
-        AlertDialog.Builder ask = new AlertDialog.Builder(this).setTitle(k.level == 2 ? "This file looks like a trick" : "Download this file?").setMessage(m);
+        AlertDialog.Builder ask = new Ui.Ask(this).setTitle(k.level == 2 ? "This file looks like a trick" : "Download this file?").setMessage(m);
         DialogInterface.OnClickListener yes = new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
             try {
                 DownloadManager.Request r = new DownloadManager.Request(Uri.parse(u));

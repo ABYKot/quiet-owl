@@ -36,7 +36,7 @@ namespace QuietOwl {
                 case "later": o["rows"] = store.Later.Select(Row).ToList(); break;
                 case "settings":
                     foreach (string k in new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "marksbar", "autoupdate", "report" }) o[k] = store.On(k, true); o["forget"] = store.On("forget", false);
-                    o["search"] = store.Int("search", 0); o["searches"] = SEARCH.Select(x => x[0]).ToList(); o["theme"] = store.Int("theme", 0); o["finger"] = guard.Finger; o["skip"] = store.Int("skip", 0); o["wall"] = store.Str("wall", ""); o["match"] = store.On("match", true); o["hd"] = pics.List(); o["getting"] = pics.Busy; o["ownwall"] = File.Exists(Path.Combine(store.Dir, "wall.jpg"));
+                    o["search"] = store.Int("search", 0); o["searches"] = SEARCH.Select(x => x[0]).ToList(); o["theme"] = store.Int("theme", 0); o["finger"] = guard.Finger; o["skip"] = store.Int("skip", 0); o["wall"] = store.Str("wall", ""); o["match"] = store.On("match", true); o["hd"] = pics.List(); o["getting"] = pics.Busy; o["ownwall"] = OwnStamp();
                     o["threats"] = guard.ThreatCount; o["updated"] = Math.Min(store.Long("updated", 0), store.Long("threats", 0)); o["updating"] = guard.Updating; o["rules"] = guard.Engine == null ? 0 : guard.Engine.ruleCount; o["off"] = store.List("off"); o["hide"] = store.List("hide"); o["keep"] = store.List("keep"); break;
                 case "safety":
                     string v = ""; try { v = env == null ? "" : env.BrowserVersionString; } catch (Exception) { }
@@ -47,7 +47,7 @@ namespace QuietOwl {
                 case "update": o["busy"] = upd.Busy; o["ready"] = upd.Ready; o["next"] = upd.Version; o["notes"] = upd.Notes; o["date"] = upd.Date; o["auto"] = store.On("autoupdate", true); o["due"] = store.Long("upd.since", Store.Now) + Updater.WAIT; o["checked"] = store.Long("upd.checked", 0); break;
                 case "support": o["mail"] = MAIL; break;
                 default:
-                    o["page"] = "home"; o["sites"] = store.Sites().Select(x => new { x.url, x.title, host = Hosts.site(Hosts.of(x.url)) }).ToList(); o["week"] = store.Week(); o["wall"] = store.Str("wall", ""); string[] mood = store.Str("wall.mood", "").Split(' '); o["pale"] = mood.Length == 4 && int.Parse(mood[3]) >= 50; string w = store.Str("w.url", null);
+                    o["page"] = "home"; o["sites"] = store.Sites().Select(x => new { x.url, x.title, host = Hosts.site(Hosts.of(x.url)) }).ToList(); o["week"] = store.Week(); o["wall"] = store.Str("wall", ""); o["ownwall"] = OwnStamp(); string[] mood = store.Str("wall.mood", "").Split(' '); o["pale"] = mood.Length == 4 && int.Parse(mood[3]) >= 50; string w = store.Str("w.url", null);
                     if (!priv && w != null) o["cont"] = new { url = w, title = store.Str("w.title", ""), pos = Convert.ToDouble(store.Get("w.pos") ?? 0), len = Convert.ToDouble(store.Get("w.len") ?? 0), host = Ui.Short(Hosts.of(w)) };
                     if (!priv) o["later"] = store.Later.Take(4).Select(Row).ToList(); break;
             }
@@ -92,7 +92,7 @@ namespace QuietOwl {
                 case "hist.clear": ClearHistory(again); break;
                 case "backup": using (var d = new SaveFileDialog { FileName = "Quiet Owl backup.json", Filter = "Quiet Owl backup|*.json" }) if (d.ShowDialog(this) == DialogResult.OK) try { File.WriteAllText(d.FileName, store.Backup(), new UTF8Encoding(false)); Tell("Backup saved", null, null); } catch (Exception) { Tell("The backup could not be saved there", null, null); } break;
                 case "bring": using (var d = new OpenFileDialog { Filter = "Quiet Owl backup|*.json|All files|*.*" }) if (d.ShowDialog(this) == DialogResult.OK) try { int n = store.Restore(File.ReadAllText(d.FileName)); guard.Apply(); again(); Tell(n == 0 ? "Nothing new to add" : n + " sites and bookmarks added", null, null); } catch (Exception) { Tell("This file is not a Quiet Owl backup", null, null); } break;
-                case "photo": using (var d = new OpenFileDialog { Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp" }) if (d.ShowDialog(this) == DialogResult.OK) try { using (var i = System.Drawing.Image.FromFile(d.FileName)) { double k = Math.Min(1, 2560.0 / Math.Max(i.Width, i.Height)); using (var b = new System.Drawing.Bitmap(i, new System.Drawing.Size((int)(i.Width * k), (int)(i.Height * k)))) b.Save(Path.Combine(store.Dir, "wall.jpg"), System.Drawing.Imaging.ImageFormat.Jpeg); } Wall("own"); } catch (Exception) { Tell("That picture could not be used", null, null); } break;
+                case "photo": using (var d = new OpenFileDialog { Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp" }) if (d.ShowDialog(this) == DialogResult.OK) try { OwnPhoto(d.FileName); } catch (Exception) { Tell("That picture could not be used", null, null); } break;
                 case "default": MakeDefault(); break;
                 case "mail": Mail(s("subject") ?? "Quiet Owl", "\r\n\r\nQuiet Owl for Windows " + VERSION); break;
             }

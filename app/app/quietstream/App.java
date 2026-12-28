@@ -114,7 +114,7 @@ public class App extends Application implements Engine.Source {
 
     /** "owner/name" on GitHub. Empty: no update check. */
     static final String REPO = "ayk-arena/quiet-owl";
-    static final String VERSION = "5.5";
+    static final String VERSION = "5.6";
     interface Found { void found(String version, String url); }
 
     void checkUpdate(final Found cb) {

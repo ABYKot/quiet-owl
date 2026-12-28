@@ -21,8 +21,15 @@ namespace QuietOwl {
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
         [STAThread] static void Main(string[] a) {
-            bool test = a.Contains("--selftest"), look = a.Contains("--look"); string home = AppDomain.CurrentDomain.BaseDirectory, data = Path.Combine(home, "data"), mine = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Quiet Owl");
             if (a.Contains("--register")) { Register(Application.ExecutablePath); return; } if (a.Contains("--unregister")) { Unregister(); return; }
+            // Files are being replaced right now: step aside at once, and the installer opens Quiet Owl when it is done.
+            Mutex setup; if (!a.Contains("--selftest") && Mutex.TryOpenExisting("QuietOwlSetup", out setup)) { setup.Dispose(); using (var r = Registry.CurrentUser.CreateSubKey(@"Software\Quiet Owl")) r.SetValue("Reopen", 1); return; }
+            string at = AppDomain.CurrentDomain.BaseDirectory; if (new[] { "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll", @"data\lists.txt", @"data\pages\app.html" }.Any(x => !File.Exists(Path.Combine(at, x)))) { MessageBox.Show("Some of Quiet Owl's files are missing. Please install it again. Your bookmarks and settings are kept.", "Quiet Owl", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            Start(a);
+        }
+        /** Apart from Main, so nothing of the browser is loaded before the checks above. */
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)] static void Start(string[] a) {
+            bool test = a.Contains("--selftest"), look = a.Contains("--look"); string home = AppDomain.CurrentDomain.BaseDirectory, data = Path.Combine(home, "data"), mine = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Quiet Owl");
             if (test) mine = Path.Combine(Path.GetTempPath(), "QuietOwlTest" + Process.GetCurrentProcess().Id); if (look) mine = a[a.Length - 1];
             bool first; using (var one = new Mutex(true, test || look ? "QuietOwlTest" + Process.GetCurrentProcess().Id : "QuietOwlBrowser", out first)) {
                 if (!first) { Hand(a.FirstOrDefault(x => !x.StartsWith("-")) ?? ""); return; }
