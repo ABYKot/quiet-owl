@@ -101,7 +101,7 @@ namespace QuietOwl {
         }
         /** Changes when the own photo does, so an open page never keeps showing the old one. */
         long OwnStamp() { string f = Path.Combine(store.Dir, "wall.jpg"); return File.Exists(f) ? File.GetLastWriteTimeUtc(f).Ticks / 10000 : 0; }
-        void Own_() { foreach (Tab t in tabs) if (t != null && t.Core != null && t.Own) t.Core.PostWebMessageAsJson("{\"page\":\"again\"}"); }
+        void Own_() { foreach (Tab t in Live) if (t != null && t.Core != null && t.Own) t.Core.PostWebMessageAsJson("{\"page\":\"again\"}"); }
         async void PickWall(string id, Action again) {
             var p = pics.All.Find(x => x.id == id); if (id != "" && p == null && pics.Find(id) == null) return;
             if (p != null && pics.Find(id) == null) { if (pics.Busy != null) return; var f = pics.Fetch(p); again(); string e = await f; if (IsDisposed) return; if (e != null) { again(); Tell(e, null, null); return; } }

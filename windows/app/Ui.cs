@@ -83,7 +83,7 @@ namespace QuietOwl {
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetFocus();      // this app's own focus only
         static Timer Watch() { var t = new Timer { Interval = 30 }; t.Tick += (s, e) => { if (!IsOpen) t.Stop(); else if (host != null && GetFocus() != held) CloseOpen(); }; return t; }
         static void Left(object s, EventArgs e) { CloseOpen(); }
-        static void Hold() { host = Form.ActiveForm; if (host == null) return; had = Control.FromChildHandle(GetFocus()) as Microsoft.Web.WebView2.WinForms.WebView2; if (had != null) { host.ActiveControl = null; if (GetFocus() != host.Handle) host.Focus(); } host.Deactivate += Left; held = GetFocus(); watch.Start(); }
+        static void Hold() { host = Form.ActiveForm; if (host == null) return; had = Control.FromChildHandle(GetFocus()) as Microsoft.Web.WebView2.WinForms.WebView2; if (had != null) { host.ActiveControl = null; if (GetFocus() != host.Handle) host.Focus(); } host.Deactivate += Left; held = GetFocus(); MainForm.Trace("menu holds " + held + " form " + host.Handle + " had " + (had != null)); watch.Start(); }
         static void Return(bool now) {
             Form h = host; Control c = had; host = null; had = null; if (h == null) return; h.Deactivate -= Left; if (c == null) return;
             Action back = () => { if (!h.IsDisposed && !c.IsDisposed && c.Visible && c.FindForm() == h && h.ActiveControl == null) c.Focus(); };

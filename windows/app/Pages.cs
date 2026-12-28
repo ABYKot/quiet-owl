@@ -16,6 +16,7 @@ namespace QuietOwl {
             try {
                 if (path.StartsWith("warn/")) { if (t.WarnUrl == null || !path.EndsWith("/" + t.WarnToken)) path = "home"; else { b = Encoding.UTF8.GetBytes(Warning.html(t.WarnKind, Hosts.of(t.WarnUrl), t.WarnReal, t.WarnToken, Ui.Light).Replace("quietowl:", Tab.OWN + "act/").Replace("harm your phone", "harm your PC").Replace("font:16px/1.55 sans-serif", "font:17px/1.55 'Segoe UI',sans-serif")); policy = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"; } }
                 else if (path == "reader" && t.Reader != null) { b = Encoding.UTF8.GetBytes(t.Reader); policy = "default-src 'none'; img-src https: http: data:; media-src https: http:; style-src 'unsafe-inline'"; }
+                else if (path.StartsWith("icon/raw/")) { if (raw.TryGetValue(path.Substring(9), out b)) type = Kind(b); policy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"; }
                 else if (path.StartsWith("icon/")) { string f = IconFile(path.Substring(5)); type = "image/png"; if (File.Exists(f)) b = File.ReadAllBytes(f); }
                 else if (path.IndexOf("..") < 0 && System.Text.RegularExpressions.Regex.IsMatch(path, "^[a-z]+/?[a-z_-]*\\.(js|css|woff2?|ttf|jpg|png)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) {
                     string f = path.StartsWith("wall/") && path.EndsWith(".jpg") && path.IndexOf('-') < 0 ? pics.Find(path.Substring(5, path.Length - 9)) ?? "" : Path.Combine(data, "pages", path.Replace('/', Path.DirectorySeparatorChar)); if (File.Exists(f)) b = File.ReadAllBytes(f);
@@ -47,9 +48,9 @@ namespace QuietOwl {
                 case "update": o["busy"] = upd.Busy; o["ready"] = upd.Ready; o["next"] = upd.Version; o["notes"] = upd.Notes; o["date"] = upd.Date; o["auto"] = store.On("autoupdate", true); o["due"] = store.Long("upd.since", Store.Now) + Updater.WAIT; o["checked"] = store.Long("upd.checked", 0); break;
                 case "support": o["mail"] = MAIL; break;
                 default:
-                    o["page"] = "home"; o["sites"] = store.Sites().Select(x => new { x.url, x.title, host = Hosts.site(Hosts.of(x.url)) }).ToList(); o["week"] = store.Week(); o["wall"] = store.Str("wall", ""); o["ownwall"] = OwnStamp(); string[] mood = store.Str("wall.mood", "").Split(' '); o["pale"] = mood.Length == 4 && int.Parse(mood[3]) >= 50; string w = store.Str("w.url", null);
+                    o["page"] = "home"; o["sites"] = store.Sites().Select(x => new { x.url, x.title, host = Hosts.site(Hosts.of(x.url)), pic = IconStamp(Hosts.of(x.url)) }).ToList(); o["week"] = store.Week(); o["wall"] = store.Str("wall", ""); o["ownwall"] = OwnStamp(); string[] mood = store.Str("wall.mood", "").Split(' '); o["pale"] = mood.Length == 4 && int.Parse(mood[3]) >= 50; string w = store.Str("w.url", null);
                     if (!priv && w != null) o["cont"] = new { url = w, title = store.Str("w.title", ""), pos = Convert.ToDouble(store.Get("w.pos") ?? 0), len = Convert.ToDouble(store.Get("w.len") ?? 0), host = Ui.Short(Hosts.of(w)) };
-                    o["motion"] = store.Int("motion", -1); o["sky"] = store.Int("sky", 1); o["focus"] = Focusing ? FocusEnd : 0; if (!priv) o["caught"] = store.Caught();
+                    o["motion"] = store.Int("motion", -1); o["sky"] = store.Int("sky", 1); o["focus"] = Focusing ? FocusEnd : 0; if (!priv && (t == null || t != spare)) o["caught"] = store.Caught();
                     if (!priv) o["later"] = store.Later.Take(4).Select(Row).ToList(); break;
             }
             return store.Json(o);
@@ -61,7 +62,8 @@ namespace QuietOwl {
             Action again = () => { if (t.Core != null && t.Own) t.Core.PostWebMessageAsJson(State(t.Url.Substring(Tab.OWN.Length).Split('?', '#')[0], t.Priv, s("q"), t)); };
             Log("page " + s("do"));
             switch (s("do")) {
-                case "load": again(); break;
+                case "load": again(); t.Drawn = true; if (page == "home") foreach (string k in raw.Keys.ToList()) Redraw(k); break;
+                case "icon": Drawn(s("site"), s("png")); break;
                 case "go": if (url != null) { if (url.StartsWith(Tab.OWN)) Nav(t, url); else Go(url); } break;
                 case "open": {
                     if (url == null || !url.StartsWith("http")) break; Item l = store.Later.Find(x => x.url == url); double pos = l != null ? l.pos : url == store.Str("w.url", "") ? Convert.ToDouble(store.Get("w.pos") ?? 0) : 0, len = l != null ? l.len : Convert.ToDouble(store.Get("w.len") ?? 0);
@@ -107,18 +109,18 @@ namespace QuietOwl {
             else if (v is int && new[] { "search", "theme", "finger", "skip", "motion", "sky" }.Contains(k)) store.Set(k, v);
             else return;
             if (k == "marksbar") Arrange(); if (k == "theme" || k == "match") { Restyle(); Own_(); } guard.Apply();
-            if (k == "smartscreen" || k == "passwords" || k == "finger") foreach (Tab t in tabs) if (t.Core != null) { t.Core.Settings.IsReputationCheckingRequired = store.On("smartscreen", true); t.Core.Settings.IsPasswordAutosaveEnabled = !t.Priv && store.On("passwords", true); t.Core.Profile.PreferredTrackingPreventionLevel = guard.Finger == 2 ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced; }
+            if (k == "smartscreen" || k == "passwords" || k == "finger") foreach (Tab t in Live) if (t.Core != null) { t.Core.Settings.IsReputationCheckingRequired = store.On("smartscreen", true); t.Core.Settings.IsPasswordAutosaveEnabled = !t.Priv && store.On("passwords", true); t.Core.Profile.PreferredTrackingPreventionLevel = guard.Finger == 2 ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced; }
             if (k == "history" && Equals(v, false)) store.Set("w.url", null);
         }
         async void ClearHistory(Action again) {
             if (MessageBox.Show(this, "Clear all history? Every page in this list is removed, and so is the Continue watching card. You stay signed in to sites. Your bookmarks and Watch later list stay.", "Clear all history", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
-            store.Forget(null); store.Set("w.url", null); closed.Clear(); again();
+            store.Forget(null); store.Set("w.url", null); closed.Clear(); ForgetIcons(); again();
             Tab any = tabs.FirstOrDefault(x => !x.Priv && x.Core != null); if (any != null) try { await any.Core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.BrowsingHistory); } catch (Exception) { /* the tab was closed */ }
             Tell("History cleared", null, null);
         }
         async void Clear_(Tab t, Action again) {
             if (MessageBox.Show(this, "Clear history, cookies and saved page data? You will be signed out of sites in Quiet Owl. Your sites, bookmarks, passwords and Watch later list stay.", "Clear browsing data", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
-            store.Forget(null); store.Set("w.url", null); closed.Clear(); try { Directory.Delete(Path.Combine(store.Dir, "icons"), true); } catch (IOException) { }
+            store.Forget(null); store.Set("w.url", null); closed.Clear(); raw.Clear(); asked.Clear(); try { Directory.Delete(Path.Combine(store.Dir, "icons"), true); } catch (IOException) { }
             Tab any = tabs.FirstOrDefault(x => !x.Priv && x.Core != null); if (any != null) await any.Core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllSite | CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.BrowsingHistory | CoreWebView2BrowsingDataKinds.DownloadHistory);
             Tell("Browsing data cleared", null, null); again();
         }

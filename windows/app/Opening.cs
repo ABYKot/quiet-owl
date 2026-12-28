@@ -16,8 +16,9 @@ namespace QuietOwl {
     sealed partial class MainForm {
         readonly HashSet<string> plainOk = new HashSet<string>();      // sites opened without encryption after asking; forgotten when the app closes
 
-        void Nav(Tab t, string u) { if (t.Core == null) return; t.ByUs = true; try { t.Core.Navigate(u); } catch (ArgumentException) { t.ByUs = false; Tell("That address does not work", null, null); } }
-        void Load(Tab t, string u) { t.Tried = ""; Nav(t, u.StartsWith(Tab.OWN) || !u.StartsWith("http") ? u : Ready(t, u)); }
+        void Nav(Tab t, string u) { if (t.Core == null) return; if (!t.Set) { t.Next = u; return; } t.ByUs = true; try { t.Core.Navigate(u); } catch (ArgumentException) { t.ByUs = false; Tell("That address does not work", null, null); } }
+        void Load(Tab t, string u) { if (!t.Set) { t.Next = u; return; } t.Tried = "";      // still being prepared: opened as soon as it is ready
+            Nav(t, u.StartsWith(Tab.OWN) || !u.StartsWith("http") ? u : Ready(t, u)); }
 
         bool Plain(string u) { string h = Hosts.of(u); return u.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && store.On("https", true) && !Hosts.local(h) && !plainOk.Contains(h) && !guard.Engine.isOff(h); }
 
@@ -92,6 +93,7 @@ namespace QuietOwl {
         }
         void NavDone(Tab t, CoreWebView2NavigationCompletedEventArgs e) {
             t.Loading = false; if (t == cur) top.Invalidate(); Log("done " + t.LastMain + " " + e.IsSuccess + " " + e.WebErrorStatus);
+            if (e.IsSuccess) BigIcon(t);
             if (e.IsSuccess || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
             if (e.WebErrorStatus == CoreWebView2WebErrorStatus.HostNameNotResolved || e.WebErrorStatus == CoreWebView2WebErrorStatus.Disconnected) { t.PlainUrl = null; return; }
             Fell(t);

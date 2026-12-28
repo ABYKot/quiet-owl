@@ -27,8 +27,7 @@ namespace QuietOwl {
             mode = b(head, "desktop", null, "Show the whole site", () => { if (OnlyVideo) Whole(); else Only(); });
             size = b(head, "settings", null, "Size, place and see-through", SizeMenu);
             pin = b(head, "pin", null, "Stay above other windows", () => { TopMost = !TopMost; store.Set("float.top", TopMost); Look(); });
-            big = b(head, "full", null, "Full screen", () => Big(!full));
-            b(head, "dock", null, "Back to its tab", () => Back(true));
+            big = b(head, "full", null, "Open in the browser", () => { if (full) Big(false); else Back(true); });
             b(head, "close", null, "Close the floating window", () => Back(false));
             b(bar, "back10", null, "Back 10 seconds", () => Video.Send("s-10")).IconSize = 22; play = b(bar, "pause", null, "Play or pause", () => Video.Send("p")); play.IconSize = 22; b(bar, "fwd10", null, "Forward 10 seconds", () => Video.Send("s10")).IconSize = 22;
             sound = b(bar, "volume", null, "Sound on or off", () => { muted = !muted; Do("v.muted=" + (muted ? "true" : "false")); Look(); });
@@ -104,7 +103,7 @@ namespace QuietOwl {
         void Save() { if (!full) store.Set("float", Bounds.X + "," + Bounds.Y + "," + Bounds.Width + "," + Bounds.Height); }
         public void Big(bool on) { if (full == on) return; if (on) before = Bounds; full = on; Bounds = on ? Screen.FromControl(this).Bounds : before; Place(); Look(); }
         void SizeMenu() {
-            var m = MenuLook.New(); string[] n = { "Small", "Medium", "Large", "Extra large" }; int[] w = { 320, 480, 720, 960 }; string[] c = { "Top left", "Top right", "Bottom left", "Bottom right" };
+            var m = MenuLook.New(); MenuLook.Add(m.Items, "full", "Full screen", "F11", () => Big(!full)); m.Items.Add(new ToolStripSeparator()); string[] n = { "Small", "Medium", "Large", "Extra large" }; int[] w = { 320, 480, 720, 960 }; string[] c = { "Top left", "Top right", "Bottom left", "Bottom right" };
             for (int i = 0; i < 4; i++) { int q = i; MenuLook.Add(m.Items, null, n[i], null, () => Wide(w[q])).Checked = !full && Math.Abs(Width - Ui.Dp(w[i])) < 4; } m.Items.Add(new ToolStripSeparator());
             for (int i = 0; i < 4; i++) { int q = i; MenuLook.Add(m.Items, null, c[i], null, () => Corner(q)); } m.Items.Add(new ToolStripSeparator());
             foreach (int p in new[] { 100, 85, 70, 50 }) { int q = p; MenuLook.Add(m.Items, null, p == 100 ? "Solid" : 100 - p + "% see-through", null, () => { Opacity = q / 100.0; store.Set("float.see", q); }).Checked = Math.Abs(Opacity * 100 - p) < 1; }
@@ -114,7 +113,7 @@ namespace QuietOwl {
         // ------------------------------------------------------------ look
 
         void Look() {
-            mode.Icon = OnlyVideo ? "desktop" : "play"; mode.Hint(OnlyVideo ? "Show the whole site" : "Show only the video"); pin.Ink = TopMost ? Ui.ACCENT : INK; big.Hint(full ? "Leave full screen" : "Full screen"); sound.Icon = muted || level <= 0 ? "mute" : "volume";
+            mode.Icon = OnlyVideo ? "desktop" : "play"; mode.Hint(OnlyVideo ? "Show the whole site" : "Show only the video"); pin.Ink = TopMost ? Ui.ACCENT : INK; big.Hint(full ? "Leave full screen" : "Open in the browser"); sound.Icon = muted || level <= 0 ? "mute" : "volume";
             play.Icon = Video.Paused ? "play" : "pause"; speed.Label = VideoState.Num(Video.Rate) + "×"; time.Text = Video.On ? Video.Time : ""; if (!seek.Down) { seek.At = (Video.Pos - Video.Start) / Math.Max(1, Video.End - Video.Start); seek.Invalidate(); } if (!vol.Down) { vol.At = muted ? 0 : level; vol.Invalidate(); }
             foreach (var f in new[] { mode, pin, big, sound, play, speed }) f.Invalidate();
         }
@@ -127,6 +126,9 @@ namespace QuietOwl {
             vol.Visible = r - x > Ui.Dp(90); if (vol.Visible) { vol.SetBounds(x, y, Ui.Dp(84), k); x += Ui.Dp(88); } time.Visible = r - x > Ui.Dp(84); time.SetBounds(x + Ui.Dp(4), y, Math.Max(0, r - x - Ui.Dp(6)), k); Bars();
         }
         void Bars() { bool near = Bounds.Contains(MousePosition) && still < 18 || menu, over = head.Visible && (Bounds.Contains(MousePosition) && (head.Bounds.Contains(PointToClient(MousePosition)) || bar.Bounds.Contains(PointToClient(MousePosition)))) || Show_; bool on = near || over || seek.Down || vol.Down; if (head.Visible != (!OnlyVideo || on)) head.Visible = !OnlyVideo || on; if (bar.Visible != (OnlyVideo && on)) bar.Visible = OnlyVideo && on; }
+#if SELFTEST
+        internal Point Spot(string icon) { var b = headB.First(x => x.Icon == icon); return b.PointToScreen(new Point(b.Width / 2, b.Height / 2)); }
+#endif
         internal bool Show_;      // the self-test keeps the controls in view for a picture
         void Tick() { if (MousePosition != last) { last = MousePosition; still = 0; } else still++; Bars(); if (beat++ % 2 == 0) { if (title.Text != T.Name) title.Text = T.Name; Look(); } }
         protected override void OnResize(EventArgs e) { base.OnResize(e); if (title != null && T != null) Place(); }
@@ -171,9 +173,10 @@ namespace QuietOwl {
         }
         void Dock(bool show) { var x = Docked(show, true); }
         async Task Docked(bool show, bool quiet) {
-            var f = flo; if (f == null) return; Tab t = f.T; if (!show) f.Video.Send("h"); f.Hide(); await f.Leave(); if (flo != f) return;
+            var f = flo; if (f == null) return; Tab t = f.T; if (show) Front(); else f.Video.Send("h"); f.Hide();      // come forward first: once the small window hides, Windows gives the front to another app
+            await f.Leave(); if (flo != f) return;
             flo = null; sleepFloat = false; if (t.Web != null && !t.Web.IsDisposed) { t.Web.Visible = false; Controls.Add(t.Web); } f.Dispose(); Arrange(); top.Invalidate();
-            if (show && tabs.Contains(t)) { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); Pick(t); }
+            if (show && tabs.Contains(t)) { Pick(t); Activate(); }
         }
     }
 }

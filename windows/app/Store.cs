@@ -48,12 +48,17 @@ namespace QuietOwl {
 
         public void Changed(string n) { lock (gate) dirty.Add(n); }
         /** Writes to a new file first, so a power cut cannot leave half a file. */
-        public void Flush() {
-            var todo = new List<KeyValuePair<string, string>>();
+        public void Flush() { lock (writing) Write(); }      // one at a time, so an older copy can never land on top of a newer one
+        readonly object writing = new object();
+        void Write() {
+            var todo = new List<KeyValuePair<string, string>>(); List<Item> past = null;
             lock (gate) {
-                foreach (string n in dirty) todo.Add(new KeyValuePair<string, string>(n, js.Serialize(n == "settings" ? (object)p : n == "history" ? History : n == "bookmarks" ? Marks : n == "notes" ? (object)Notes : Later)));
+                foreach (string n in dirty) if (n != "history") todo.Add(new KeyValuePair<string, string>(n, js.Serialize(n == "settings" ? (object)p : n == "bookmarks" ? Marks : n == "notes" ? (object)Notes : Later)));
+                // a long history takes a while to write out: copy it here, so the window never waits for that
+                if (dirty.Contains("history")) past = History.Select(x => new Item { url = x.url, title = x.title, folder = x.folder, t = x.t, n = x.n, pos = x.pos, len = x.len }).ToList();
                 dirty.Clear();
             }
+            if (past != null) todo.Add(new KeyValuePair<string, string>("history", new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(past)));
             foreach (var e in todo) try {
                 string f = File_(e.Key), tmp = f + ".new";
                 File.WriteAllText(tmp, e.Value, new UTF8Encoding(false));

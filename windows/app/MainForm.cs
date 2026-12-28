@@ -16,7 +16,7 @@ using QuietOwl.Core;
 namespace QuietOwl {
     /** The browser window. */
     sealed partial class MainForm : Form, TopBar.IHost {
-        public const string VERSION = "1.5"; internal string EngineArgs = "";
+        public const string VERSION = "1.5.1"; internal string EngineArgs = "";
         public readonly Store store; public readonly Guard guard; readonly string data;
         readonly TopBar top; VideoStrip strip; OverVideo overlay; readonly VideoState video = new VideoState(); readonly Notice notice = new Notice(); readonly Suggest suggest = new Suggest(); readonly Panel blank = new Panel();
         readonly List<Tab> tabs = new List<Tab>(); readonly List<string> closed = new List<string>(); Tab cur; CoreWebView2Environment env; string script; Task ready;
@@ -37,7 +37,7 @@ namespace QuietOwl {
             suggest.Open = u => { Go(u); };
             video.Refused = () => Tell("This player refuses skipping", null, null);
             MakeStrip(); MakeMarks(); MakeSplit(); upd = new Updater(s);
-            tick.Tick += (x, e) => Tick(); tick.Start();
+            tick.Tick += (x, e) => { var w = System.Diagnostics.Stopwatch.StartNew(); Tick(); Timed("clock tick", w); }; tick.Start();
             Application.ApplicationExit += (x, e) => store.Flush();
         }
         void MakeStrip() { if (strip != null) { Controls.Remove(strip); strip.Dispose(); } strip = new VideoStrip(video, false) { Visible = false, Sleep = SleepMenu, Hide_ = () => { if (cur != null) { store.Set("skip:" + Hosts.site(cur.Top), 2); Tell("Video controls are hidden on this site. The menu brings them back.", null, null); } } }; Controls.Add(strip); }
@@ -51,24 +51,24 @@ namespace QuietOwl {
         }
         async void Start_(string[] open) {
             if (fake) { guard.Load(); return; }
-            ready = Task.Run(() => guard.Load());
+            var w0 = Stopwatch.StartNew(); Timed("before", w0); ready = Task.Run(() => { guard.Load(); Timed("lists", w0); });
             Task<CoreWebView2Environment> make = null;
             try {
                 var o = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = "--disable-features=msEdgeSidebarV2,msHubApps" + EngineArgs };
                 make = CoreWebView2Environment.CreateAsync(null, Path.Combine(store.Dir, "Engine"), o);
-                env = await make;
+                env = await make; Timed("engine", w0);
             } catch (Exception x) { NoEngine(x); return; }
-            await ready;
-            if (guard.Engine == null) { MessageBox.Show(this, "The filter lists could not be loaded.\n\n" + guard.Problem + "\n\nInstall Quiet Owl again to repair it.", "Quiet Owl"); Close(); return; }
-            script = guard.Script();
+            // the first page is prepared while the lists are still being read; Make waits for them before any site may load
             var urls = open.Select(Typed).Where(x => x != null).ToList();
-            bool again = store.On("reopen", false); store.Set("reopen", null); var old = store.On("restore", true) || again ? store.List("tabs") : new List<string>();
+            bool again = store.On("reopen", false); store.Set("reopen", null); var old = store.On("restore", true) || again ? store.List("tabs") : new List<string>(); int at = store.Int("tab", 0);
             foreach (string s in old) { string[] p = s.Split(new[] { '\t' }, 2); if (p[0].StartsWith("http")) tabs.Add(new Tab { Url = p[0], Title = p.Length > 1 ? p[1] : "", Top = Hosts.of(p[0]) }); }
             foreach (string u in urls) tabs.Add(new Tab { Url = u, Top = Hosts.of(u) });
             if (tabs.Count == 0) tabs.Add(new Tab());
-            Pick(urls.Count > 0 ? tabs.Last() : tabs[Math.Min(tabs.Count - 1, Math.Max(0, store.Int("tab", 0)))]);
+            Pick(urls.Count > 0 ? tabs.Last() : tabs[Math.Min(tabs.Count - 1, Math.Max(0, at))]);
+            await ready; if (IsDisposed) return;
+            if (guard.Engine == null) { MessageBox.Show(this, "The filter lists could not be loaded.\n\n" + guard.Problem + "\n\nInstall Quiet Owl again to repair it.", "Quiet Owl"); Close(); return; }
             var up = guard.Update(false);
-            UpdateLoop(); Started();
+            UpdateLoop(); Warm(2500); Started();
         }
         internal Action Started = () => { };
         void NoEngine(Exception x) {
@@ -78,7 +78,7 @@ namespace QuietOwl {
             Close();
         }
         /** Another copy of the app was started with an address. */
-        public void OpenFromOutside(string u) { if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; Activate(); u = u == "" ? null : Typed(u); if (env != null) { if (u != null) Open(u, false, true); else NewTab(false); } }
+        public void OpenFromOutside(string u) { Front(); u = u == "" ? null : Typed(u); if (env != null) { if (u != null) Open(u, false, true); else NewTab(false); } }
 
         async Task<WebView2> Make(Tab t) {
             var w = new WebView2 { Visible = false, DefaultBackgroundColor = Ui.CARD, AllowExternalDrop = true };
@@ -87,7 +87,8 @@ namespace QuietOwl {
             var o = env.CreateCoreWebView2ControllerOptions();
             o.ProfileName = t.Priv ? "Private" : "Default"; o.IsInPrivateModeEnabled = t.Priv;
             await w.EnsureCoreWebView2Async(env, o);
-            if (t.Closed) { w.Dispose(); return null; }
+            await ready; if (guard.Engine != null && script == null) script = guard.Script();
+            if (t.Closed || guard.Engine == null) { if (!w.IsDisposed) w.Dispose(); return null; }
             var c = w.CoreWebView2;
             var s = c.Settings;
             s.IsPasswordAutosaveEnabled = !t.Priv && store.On("passwords", true); s.IsGeneralAutofillEnabled = !t.Priv; s.AreBrowserAcceleratorKeysEnabled = true; s.IsStatusBarEnabled = true; s.AreDevToolsEnabled = true;
@@ -95,16 +96,26 @@ namespace QuietOwl {
             c.Profile.PreferredTrackingPreventionLevel = guard.Finger == 2 ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced;
             c.Profile.PreferredColorScheme = Ui.Light ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark;
             c.AddHostObjectToScript(guard.Obj, RulesFor(t));
+#if SELFTEST
+            if (!SpeedOff("script"))
+#endif
             await c.AddScriptToExecuteOnDocumentCreatedAsync(script);
+#if SELFTEST
+            if (SpeedOff("filter")) c.AddWebResourceRequestedFilter(Tab.OWN + "*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All); else
+#endif
             c.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
+#if SELFTEST
+            c.WebResourceRequested += (x, e) => Clock_.Time("requests", () => { Request(t, e); return 0; });
+#else
             c.WebResourceRequested += (x, e) => Request(t, e);
+#endif
             c.NavigationStarting += (x, e) => NavStart(t, e);
             c.FrameNavigationStarting += (x, e) => { string h = Hosts.of(e.Uri); if (e.Uri.StartsWith(Tab.OWN) || guard.Engine.threat(h)) { e.Cancel = true; Hit(t); } };
             c.NavigationCompleted += (x, e) => NavDone(t, e);
             c.SourceChanged += (x, e) => Source(t);
             c.HistoryChanged += (x, e) => { if (t == cur) top.Invalidate(); };
             c.DocumentTitleChanged += (x, e) => { t.Title = c.DocumentTitle ?? ""; if (!t.Priv && !t.Own && t.WarnUrl == null) store.Visit(c.Source, t.Title); Titles(); };
-            c.FaviconChanged += async (x, e) => { try { using (var f = await c.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png)) { if (f == null || f.Length == 0) { t.Icon = null; } else { byte[] b = Engine.bytes(f); t.Icon = Image.FromStream(new MemoryStream(b)); if (!t.Priv && !t.Own && store.On("history", true)) { File.WriteAllBytes(IconFile(t.Top), b); marks.Fresh(t.Top); } } } } catch (Exception) { t.Icon = null; } top.Invalidate(); };
+            c.FaviconChanged += async (x, e) => { try { using (var f = await c.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png)) { if (f == null || f.Length == 0) { t.Icon = null; } else { byte[] b = Engine.bytes(f); t.Icon = Image.FromStream(new MemoryStream(b)); if (!t.Priv && !t.Own && store.On("history", true) && !Sharp(t.Top)) { File.WriteAllBytes(IconFile(t.Top), b); marks.Fresh(t.Top); } } } } catch (Exception) { t.Icon = null; } top.Invalidate(); };
             c.IsDocumentPlayingAudioChanged += (x, e) => { t.Loud = c.IsDocumentPlayingAudio; top.Invalidate(); };
             c.WebMessageReceived += (x, e) => { string json = e.WebMessageAsJson; if (t.Own && e.Source.StartsWith(Tab.OWN)) { PageAsks(t, json); return; } Heard(t, json, m => c.PostWebMessageAsJson(m)); };
             c.FrameCreated += (x, e) => Frame_(t, e.Frame);
@@ -118,9 +129,13 @@ namespace QuietOwl {
             c.ProcessFailed += (x, e) => { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) Tell("The page stopped working", "Reload", () => { if (t.Core != null) t.Core.Reload(); }); };
             w.KeyDown += (x, e) => { if (IsFloat(t) ? flo.Key(e.KeyData) : Shortcut(e.KeyData)) e.Handled = true; };
             w.GotFocus += (x, e) => { HideSuggest(); MenuLook.CloseOpen(); Side(t); };
-            return w;
+            t.Set = true; return w;
         }
+#if SELFTEST
+        Rules RulesFor(Tab t) { return new Rules((u, h) => Clock_.Time("page rules", () => guard.Config(u, h, t.Top)), (h, k) => Clock_.Time("hiding", () => guard.Engine.cssForTokens(h.ToLowerInvariant(), new QuietOwl.Core.J.JList<string>(k.Split(' '))))); }
+#else
         Rules RulesFor(Tab t) { return new Rules((u, h) => guard.Config(u, h, t.Top), (h, k) => guard.Engine.cssForTokens(h.ToLowerInvariant(), new QuietOwl.Core.J.JList<string>(k.Split(' ')))); }
+#endif
         void Frame_(Tab t, CoreWebView2Frame f) {
             try {
                 f.AddHostObjectToScript(guard.Obj, RulesFor(t), new[] { "*" });
@@ -129,6 +144,12 @@ namespace QuietOwl {
                 f.WebMessageReceived += (x, e) => Heard(t, e.WebMessageAsJson, post);
                 f.FrameCreated += (x, e) => Frame_(t, e.Frame);
             } catch (Exception) { /* an older engine without this: rules then arrive by message */ }
+        }
+        internal static Action<string> Note_ = x => { }; [Conditional("SELFTEST")] internal static void Trace(string s) { Note_(s); }
+        [Conditional("SELFTEST")] internal static void Timed(string what, Stopwatch w) {
+#if SELFTEST
+            Clock_.Add(what, w.Elapsed.TotalMilliseconds);
+#endif
         }
         void Later(Action a) { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); }
         public string IconFile(string host) { string d = Path.Combine(store.Dir, "icons"); Directory.CreateDirectory(d); return Path.Combine(d, Regex.Replace(Hosts.site(host), "[^a-z0-9.-]", "_") + ".png"); }
@@ -146,20 +167,22 @@ namespace QuietOwl {
             if (t.Web == null) {
                 string u = t.Url;
                 try { var w = await Make(t); if (w == null) return; } catch (Exception x) { Tell("This tab could not open: " + x.Message, null, null); return; }
-                Load(t, u);
+                Load(t, Due(t, u));
             }
             if (cur != t || t.Web == null) return;
             Arrange(); t.Web.Visible = true; t.Web.BringToFront(); notice.BringToFront(); ShowPartner(); blank.Invalidate();
             foreach (Tab o in tabs) if (o != t && o != Partner && !IsFloat(o) && o.Web != null) o.Web.Visible = false;
             if (!top.Box.Focused && !t.Own) t.Web.Focus();
             else if (t.Url == Tab.OWN + "home" && t.WarnUrl == null) { top.Box.Visible = true; top.Box.Focus(); }
-            foreach (Tab o in tabs) if (o.Core != null) try { o.Core.MemoryUsageTargetLevel = o == t || o == Partner || IsFloat(o) || o.Loud ? CoreWebView2MemoryUsageTargetLevel.Normal : CoreWebView2MemoryUsageTargetLevel.Low; } catch (Exception) { }
+            if (old != null) old.Seen = Store.Now; Awake(t); if (Partner != null && Partner.Core != null) Awake(Partner);
             Remember();
         }
-        public void NewTab(bool priv) { var t = new Tab { Priv = priv }; tabs.Insert(cur == null ? tabs.Count : tabs.Count, t); Pick(t); }
+        public void NewTab(bool priv) { var t = (priv ? null : TakeSpare()) ?? new Tab { Priv = priv }; tabs.Insert(cur == null ? tabs.Count : tabs.Count, t); Pick(t); }
         /** Opens an address in a new tab next to this one. */
         public Tab Open(string u, bool priv, bool front) { var t = new Tab { Priv = priv, Url = u, Top = Hosts.of(u) }; tabs.Insert(cur == null ? tabs.Count : tabs.IndexOf(cur) + 1, t); if (front) Pick(t); else { top.Invalidate(); Quietly(t); } return t; }
-        async void Quietly(Tab t) { string u = t.Url; try { if (await Make(t) != null) Load(t, u); } catch (Exception) { t.Web = null; } }
+        /** What to open first: an address asked for while the tab was being prepared, or its own. */
+        static string Due(Tab t, string u) { u = t.Next ?? u; t.Next = null; return u; }
+        async void Quietly(Tab t) { string u = t.Url; try { if (await Make(t) != null) Load(t, Due(t, u)); } catch (Exception) { t.Web = null; } }
         public async void Close(Tab t) {
             int i = tabs.IndexOf(t); if (i < 0) return;
             if (IsFloat(t)) { var f = flo; flo = null; sleepFloat = false; f.Dispose(); } if (InSplit(t)) { Tab p = t == sa ? sb : sa; bool both = Paired; sa = sb = null; if (both && t == cur) { cur = p; i = tabs.IndexOf(p); } }
@@ -359,7 +382,7 @@ namespace QuietOwl {
         void Tick() {
             beat++;
             if (cur != null && cur.Loading && !cur.Own) { top.Spin = (beat % 8) / 8f; top.Invalidate(); }
-            Watching(cur, video); if (flo != null) Watching(flo.T, flo.Video); Sleeping(); if (beat % 4 == 0) { FocusTick(); if (video.On != hadVideo) { hadVideo = video.On; top.Invalidate(); } }
+            Watching(cur, video); if (flo != null) Watching(flo.T, flo.Video); Sleeping(); if (beat % 120 == 0) Doze(); if (beat % 4 == 0) { FocusTick(); if (video.On != hadVideo) { hadVideo = video.On; top.Invalidate(); } }
             int mode = cur == null || cur.Own ? 2 : store.Int("skip:" + Hosts.site(cur.Top), store.Int("skip", 0));
             bool want = video.On && (mode == 1 || mode == 0 && !video.BuiltIn);
             bool show = want && !full; if (strip.Visible != show) { strip.Visible = show; Arrange(); } if (show) strip.Tick();
@@ -375,7 +398,7 @@ namespace QuietOwl {
             top.Visible = !full; top.SetBounds(0, 0, w, Ui.Dp(TopBar.TABS + TopBar.BAR)); bool mb = marks != null && MarksOn && !full; if (marks != null) { marks.Visible = mb; if (mb) { marks.SetBounds(0, y, w, Ui.Dp(MarkBar.H)); y += marks.Height; } }
             if (notes != null && notes.Visible && !full) { int nw = Math.Min(Ui.Dp(340), w * 2 / 5); w -= nw; notes.SetBounds(w, y, nw, h - y); notes.BringToFront(); }
             int b = h; if (notice.Visible && !full) { b -= notice.Height; notice.SetBounds(0, b, w, notice.Height); } if (strip.Visible && !full) { b -= strip.Height; strip.SetBounds(0, b, w, strip.Height); }
-            var r = new Rectangle(0, y, w, Math.Max(0, b - y)); blank.Bounds = r; foreach (Tab t in tabs) if (t.Web != null && !t.Web.IsDisposed && !IsFloat(t)) { var q = Pane(t, r); if (t.Web.Bounds != q) t.Web.Bounds = q; }
+            var r = new Rectangle(0, y, w, Math.Max(0, b - y)); blank.Bounds = r; foreach (Tab t in tabs) if (t.Web != null && !t.Web.IsDisposed && !IsFloat(t)) { var q = Pane(t, r); if (t.Web.Bounds != q) t.Web.Bounds = q; } if (spare != null && spare.Web != null && spare.Web.Bounds != r) spare.Web.Bounds = r;
         }
         protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); Arrange(); }
         public void Full(bool on) {
@@ -403,7 +426,7 @@ namespace QuietOwl {
         }
         public void Restyle() {
             Ui.Theme(store); BackColor = blank.BackColor = Ui.CARD; Frame(); MakeStrip(); top.Place(); top.Invalidate(); marks.Invalidate(); if (notes != null) notes.Style(); blank.Invalidate(); Arrange();
-            foreach (Tab t in tabs) if (t.Core != null) { t.Web.DefaultBackgroundColor = Paper(t); t.Core.Profile.PreferredColorScheme = Ui.Light ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark; }
+            foreach (Tab t in Live) if (t.Core != null) { t.Web.DefaultBackgroundColor = Paper(t); t.Core.Profile.PreferredColorScheme = Ui.Light ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark; }
         }
 
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);

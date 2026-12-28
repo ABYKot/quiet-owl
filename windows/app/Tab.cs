@@ -21,7 +21,7 @@ namespace QuietOwl {
         public string LinkUrl = ""; public long LinkAt; public int LinkButton;
         public double ResumeAt, ResumeLen; public string Reader;
         public bool Own { get { return Url.StartsWith(OWN); } }
-        public bool Off; public string FocusUrl; public long Noted; public readonly List<CoreWebView2Frame> Frames = new List<CoreWebView2Frame>(); public readonly List<Action<string>> Posts = new List<Action<string>>();
+        public bool Off, Low, Drawn, Set; public string Next; public long Seen; public string FocusUrl; public long Noted; public readonly List<CoreWebView2Frame> Frames = new List<CoreWebView2Frame>(); public readonly List<Action<string>> Posts = new List<Action<string>>();
         public string Shown { get { return WarnUrl != null ? WarnUrl : Own ? (Url.StartsWith(OWN + "home") ? "" : "Quiet Owl: " + OwnName) : Url; } }
         public string ShownHost { get { return WarnUrl != null ? Hosts.of(WarnUrl) : Own ? (Url.StartsWith(OWN + "home") ? "" : OwnName) : Url.StartsWith("http") ? Hosts.of(Url) : Url; } }
         string OwnName { get { string p = Url.Substring(OWN.Length).Split('?', '#')[0]; switch (p) { case "home": return Priv ? "New private tab" : "New tab"; case "history": return "History"; case "bookmarks": return "Bookmarks"; case "later": return "Watch later"; case "settings": return "Settings"; case "safety": return "Safety check"; case "support": return "Support us"; case "reader": return "Reader view"; case "focus": return "Focus timer"; case "report": return "Weekly report"; case "update": return "Updates"; default: return "Quiet Owl"; } } }

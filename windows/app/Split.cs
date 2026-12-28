@@ -31,7 +31,7 @@ namespace QuietOwl {
         void Side(Tab t) { if (t == cur || !Paired || !InSplit(t) || Environment.TickCount - pickedAt < 400) return; cur = t; video.Reset(); top.Place(); top.Address(); Titles(); blank.Invalidate(); Remember(); }
         async void ShowPartner() {
             Tab p = Partner; if (p == null) return;
-            if (p.Web == null) { string u = p.Url; try { if (await Make(p) == null) return; } catch (Exception) { p.Web = null; Unsplit(); return; } Load(p, u); }
+            if (p.Web == null) { string u = p.Url; try { if (await Make(p) == null) return; } catch (Exception) { p.Web = null; Unsplit(); return; } Load(p, Due(p, u)); }
             if (Partner != p || full) return; Arrange(); p.Web.Visible = true; p.Web.BringToFront(); notice.BringToFront(); blank.Invalidate();
         }
     }

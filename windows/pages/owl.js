@@ -14,7 +14,7 @@ const OWL = (() => {
   const happy = (ms) => { owl.classList.add('happy'); setTimeout(() => owl.classList.remove('happy'), ms); };
 
   function size() {
-    const k = Math.min(2, devicePixelRatio || 1), a = innerWidth, b = innerHeight;
+    const k = 1, a = innerWidth, b = innerHeight;
     if (a === w && b === h && sky.width === Math.round(a * k)) return;
     w = a; h = b; sky.width = Math.round(w * k); sky.height = Math.round(h * k); g.setTransform(k, 0, 0, k, 0, 0); seed();
   }
@@ -39,13 +39,16 @@ const OWL = (() => {
   function look() {
     let x = 0, y = 0;
     if (near && !asleep) { const r = owl.getBoundingClientRect(), a = mx - r.left - r.width / 2, b = my - r.top - r.height * .54, l = Math.hypot(a, b) || 1, m = Math.min(5, l / 22); x = a / l * m; y = b / l * m; }
+    if (Math.abs(x - ex) + Math.abs(y - ey) < .05) return;
     ex += (x - ex) * .3; ey += (y - ey) * .3;
     eyes[0].setAttribute('transform', `translate(${ex.toFixed(2)} ${ey.toFixed(2)})`); eyes[1].setAttribute('transform', `translate(${(ex * .7).toFixed(2)} ${(ey * .7).toFixed(2)})`);
   }
-  /* 30 pictures a second at most, none while hidden, and none after two minutes without a movement */
-  const idle = () => !level || document.hidden || !perch.isConnected || Date.now() - moved > 120000;
-  function step(t) { frame = 0; if (idle()) return; if (t - last > 31) { const d = Math.min(4, (t - last) / 16); last = t; paint(d); look(); } frame = requestAnimationFrame(step); }
-  function go() { if (!frame && !idle()) frame = requestAnimationFrame(step); }
+  /* 30 pictures a second while the pointer moves, half of that when it rests, 9 while the owl naps; none while hidden, and none 45 seconds after the last movement */
+  const idle = () => !level || document.hidden || !perch.isConnected || Date.now() - moved > 45000;
+  function step(t) { frame = 0; if (idle()) return; const d = Math.min(8, (t - last) / 16); last = t; if (bits.length) paint(d); look(); next(); }
+  /* a timer sets the pace, because fast screens would otherwise wake this up to 240 times a second */
+  const next = () => { frame = setTimeout(() => { frame = requestAnimationFrame(step); }, asleep ? 110 : Date.now() - moved > 1500 ? 60 : 30); };
+  function go() { if (!frame && !idle()) next(); }
 
   function catchAds(n) {
     const text = 'Caught ' + n.toLocaleString() + (n === 1 ? ' ad or tracker' : ' ads and trackers') + ' since you were last here';
@@ -65,7 +68,7 @@ const OWL = (() => {
   setInterval(() => {
     if (owl.classList.contains('focus') && focus <= Date.now()) rest(0);
     if (!level || document.hidden || !perch.isConnected) return;
-    if (asleep) { if (level === 2 && Date.now() - moved < 120000) { const z = document.createElement('span'); z.className = 'z'; z.textContent = 'z'; z.setAttribute('aria-hidden', 'true'); perch.append(z); setTimeout(() => z.remove(), 2400); } }
+    if (asleep) { if (level === 2 && Date.now() - moved < 45000) { const z = document.createElement('span'); z.className = 'z'; z.textContent = 'z'; z.setAttribute('aria-hidden', 'true'); perch.append(z); setTimeout(() => z.remove(), 2400); } }
     else if (Date.now() - moved > 15000) nap();
     else if (!owl.classList.contains('happy')) { owl.classList.add('shut'); setTimeout(() => { if (!asleep) owl.classList.remove('shut'); }, 170); }
   }, 2800);
@@ -80,9 +83,11 @@ const OWL = (() => {
       const was = level + ' ' + kind; level = this.level(s.motion); kind = s.sky; dark = s.wall ? !s.pale : !s.light;
       root.querySelector('.home').prepend(sky); root.querySelector('.in').prepend(perch); owl.dataset.level = level; root.querySelector('.home').dataset.motion = level;
       colour = getComputedStyle(root.querySelector('.home')).getPropertyValue('--mark').trim() || colour; sky.hidden = !level || !kind;
-      size(); if (was !== level + ' ' + kind) seed(); if (!level) { asleep = false; near = false; owl.classList.remove('shut'); ex = ey = 0; look(); }
+      size(); if (was !== level + ' ' + kind) seed(); if (!level) { asleep = false; near = false; owl.classList.remove('shut'); ex = ey = 0; for (const e of eyes) e.setAttribute('transform', 'translate(0.00 0.00)'); }
       rest(s.focus); if (s.caught) catchAds(s.caught); go();
     },
+    /** Nothing on the page changed: only the owl may have something to say. */
+    news(s) { rest(s.focus); if (s.caught) catchAds(s.caught); go(); },
     rest, tilt() { if (level === 2 && perch.isConnected) pulse('tilt', 700); }
   };
 })();

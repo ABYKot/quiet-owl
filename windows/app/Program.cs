@@ -12,8 +12,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("Quiet Owl")]
 [assembly: System.Reflection.AssemblyCompany("AYK Dev Arena")]
 [assembly: System.Reflection.AssemblyDescription("A quiet browser that blocks ads, trackers and scams")]
-[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.1.0")]
 [assembly: System.Reflection.AssemblyCopyright("GPL-3.0")]
 
 namespace QuietOwl {
@@ -36,6 +36,7 @@ namespace QuietOwl {
 #endif
             string home = AppDomain.CurrentDomain.BaseDirectory, data = Path.Combine(home, "data"), mine = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Quiet Owl");
             if (test) mine = Path.Combine(Path.GetTempPath(), "QuietOwlTest" + Process.GetCurrentProcess().Id); if (look) mine = a[a.Length - 1];
+            try { Directory.CreateDirectory(mine); System.Runtime.ProfileOptimization.SetProfileRoot(mine); System.Runtime.ProfileOptimization.StartProfile("start.profile"); } catch (Exception) { /* only makes starting quicker */ }
             bool first; using (var one = new Mutex(true, test || look ? "QuietOwlTest" + Process.GetCurrentProcess().Id : "QuietOwlBrowser", out first)) {
                 if (!first) { Hand(a.FirstOrDefault(x => !x.StartsWith("-")) ?? ""); return; }
                 Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
