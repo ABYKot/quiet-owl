@@ -36,7 +36,7 @@ namespace QuietOwl {
                 case "later": o["rows"] = store.Later.Select(Row).ToList(); break;
                 case "settings":
                     foreach (string k in new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "marksbar", "autoupdate", "report" }) o[k] = store.On(k, true); o["forget"] = store.On("forget", false);
-                    o["search"] = store.Int("search", 0); o["searches"] = SEARCH.Select(x => x[0]).ToList(); o["theme"] = store.Int("theme", 0); o["finger"] = guard.Finger; o["skip"] = store.Int("skip", 0); o["wall"] = store.Str("wall", ""); o["match"] = store.On("match", true); o["hd"] = pics.List(); o["getting"] = pics.Busy; o["ownwall"] = OwnStamp();
+                    o["search"] = store.Int("search", 0); o["searches"] = SEARCH.Select(x => x[0]).ToList(); o["theme"] = store.Int("theme", 0); o["finger"] = guard.Finger; o["skip"] = store.Int("skip", 0); o["motion"] = store.Int("motion", -1); o["sky"] = store.Int("sky", 1); o["wall"] = store.Str("wall", ""); o["match"] = store.On("match", true); o["hd"] = pics.List(); o["getting"] = pics.Busy; o["ownwall"] = OwnStamp();
                     o["threats"] = guard.ThreatCount; o["updated"] = Math.Min(store.Long("updated", 0), store.Long("threats", 0)); o["updating"] = guard.Updating; o["rules"] = guard.Engine == null ? 0 : guard.Engine.ruleCount; o["off"] = store.List("off"); o["hide"] = store.List("hide"); o["keep"] = store.List("keep"); break;
                 case "safety":
                     string v = ""; try { v = env == null ? "" : env.BrowserVersionString; } catch (Exception) { }
@@ -49,6 +49,7 @@ namespace QuietOwl {
                 default:
                     o["page"] = "home"; o["sites"] = store.Sites().Select(x => new { x.url, x.title, host = Hosts.site(Hosts.of(x.url)) }).ToList(); o["week"] = store.Week(); o["wall"] = store.Str("wall", ""); o["ownwall"] = OwnStamp(); string[] mood = store.Str("wall.mood", "").Split(' '); o["pale"] = mood.Length == 4 && int.Parse(mood[3]) >= 50; string w = store.Str("w.url", null);
                     if (!priv && w != null) o["cont"] = new { url = w, title = store.Str("w.title", ""), pos = Convert.ToDouble(store.Get("w.pos") ?? 0), len = Convert.ToDouble(store.Get("w.len") ?? 0), host = Ui.Short(Hosts.of(w)) };
+                    o["motion"] = store.Int("motion", -1); o["sky"] = store.Int("sky", 1); o["focus"] = Focusing ? FocusEnd : 0; if (!priv) o["caught"] = store.Caught();
                     if (!priv) o["later"] = store.Later.Take(4).Select(Row).ToList(); break;
             }
             return store.Json(o);
@@ -103,7 +104,7 @@ namespace QuietOwl {
         }
         void SetFromPage(string k, object v) {
             if (v is bool && new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "forget", "marksbar", "autoupdate", "report", "match" }.Contains(k)) store.Set(k, v);
-            else if (v is int && new[] { "search", "theme", "finger", "skip" }.Contains(k)) store.Set(k, v);
+            else if (v is int && new[] { "search", "theme", "finger", "skip", "motion", "sky" }.Contains(k)) store.Set(k, v);
             else return;
             if (k == "marksbar") Arrange(); if (k == "theme" || k == "match") { Restyle(); Own_(); } guard.Apply();
             if (k == "smartscreen" || k == "passwords" || k == "finger") foreach (Tab t in tabs) if (t.Core != null) { t.Core.Settings.IsReputationCheckingRequired = store.On("smartscreen", true); t.Core.Settings.IsPasswordAutosaveEnabled = !t.Priv && store.On("passwords", true); t.Core.Profile.PreferredTrackingPreventionLevel = guard.Finger == 2 ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced; }

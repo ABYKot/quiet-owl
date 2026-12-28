@@ -118,7 +118,8 @@ public class MainActivity extends Activity {
     private ImageView mark;
     private EditText address, findText;
     private ProgressBar progress;
-    private ScrollView home, panel;          // panel: tabs, history or suggestions
+    private Perch home;
+    private ScrollView panel;          // panel: tabs, history or suggestions
     private boolean editing, restyleLater;
     private String themeUsed;
     private long lastNote, lastStill;
@@ -154,7 +155,9 @@ public class MainActivity extends Activity {
         }
         final Intent i = b == null ? getIntent() : null;
         new Thread() { public void run() {
-            final Engine e = app.await();
+            Engine got = app.await();
+            while (got == null && app.problem == null && !isDestroyed()) got = app.await();      // a slow phone may need longer
+            final Engine e = got;
             final String s = e == null ? null : app.page.browserScript(bridge);
             runOnUiThread(new Runnable() { public void run() {
                 if (isDestroyed()) return;
@@ -814,7 +817,7 @@ public class MainActivity extends Activity {
 
         holder = new FrameLayout(this);
         bars.addView(holder, Ui.lp(-1, 0, 1));
-        home = new ScrollView(this);
+        home = new Perch(this);
         home.setBackgroundColor(Ui.BG);
         holder.addView(home, -1, -1);
         panel = new ScrollView(this);
@@ -1103,6 +1106,7 @@ public class MainActivity extends Activity {
             c.addView(wl, Ui.wide(this, 12));
         }
         if (fresh && c.getChildCount() > 0) Ui.enter(c.getChildAt(0), 20);
+        home.place(c, app, app.caught.getAndSet(0), sleepEnd ? "Pausing at the end of the video" : sleepAt > 0 ? "Pausing at " + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(System.currentTimeMillis() + sleepAt - android.os.SystemClock.elapsedRealtime())) : null, wall);
 
         LinearLayout h = Ui.row(this);
         TextView yt = Ui.title(this, "Your sites");
@@ -1158,7 +1162,8 @@ public class MainActivity extends Activity {
             t.setGravity(Gravity.CENTER);
             t.setMaxLines(2);
             t.setEllipsize(TextUtils.TruncateAt.END);
-            Ui.fit(t, tileW, true);
+            t.setPadding(Ui.dp(this, 1), 0, Ui.dp(this, 1), 0);      // room for letters that lean out of their box
+            Ui.fit(t, tileW - Ui.dp(this, 2), true);
             tile.addView(t, Ui.wide(this, 8));
             tile.setContentDescription(s == null ? "Add site" : editing ? "Change " + s[0] : s[0]);
             tile.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (s == null) addSite(); else if (editing) changeSite(s); else openSite(s[1]); } });
@@ -1358,6 +1363,7 @@ public class MainActivity extends Activity {
 
     /** A saved site that is already open in a tab is shown again rather than opened twice. */
     private void openSite(String u) {
+        if (Perch.level(app) == 2) home.owl.tiltAt = android.os.SystemClock.uptimeMillis();
         if (!nextPriv) for (Tab t : tabs) if (!t.priv && Hosts.of(t.url).equals(Hosts.of(u)) && !Hosts.of(u).isEmpty()) { select(t); return; }
         openNew(u);
     }
@@ -1524,7 +1530,7 @@ public class MainActivity extends Activity {
         shield.setContentDescription(off ? "Protection is off for this site" : "Protection on, " + n + " blocked on this page");
     }
 
-    private void hit(Tab t) { t.blocked.incrementAndGet(); app.hits.incrementAndGet(); root.removeCallbacks(countLater); root.postDelayed(countLater, 250); }
+    private void hit(Tab t) { t.blocked.incrementAndGet(); app.hits.incrementAndGet(); app.caught.incrementAndGet(); root.removeCallbacks(countLater); root.postDelayed(countLater, 250); }
 
     private final Runnable hideNotice = new Runnable() { public void run() { notice.setVisibility(View.GONE); } };
 

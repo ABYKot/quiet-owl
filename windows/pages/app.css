@@ -56,8 +56,27 @@ button.week{width:fit-content;border-radius:12px;padding:8px 12px;margin:-8px -1
 .wall{--dim:#e2e0da}.wall h2,.wall .site>span,.wall .week,.wall .top .btn{color:#fff;text-shadow:0 1px 6px #000a}.wall .card,.wall .find{--dim:#b5b3ac}.light .wall .card,.light .wall .find{--dim:#5a5d61}.wall .site:hover{background:#0005}.wall .week b{color:var(--amber)}.wall .top .btn{background:#0006}.light .wall .tile.add{--dim:#5a5d61}.wall .site>span.tile.add{color:var(--dim);text-shadow:none}
 .wall.pale .week,.wall.pale .top>.dim{color:#26282a}.wall.pale h2,.wall.pale .site>span:last-of-type,.wall.pale .week{color:#17191a;text-shadow:0 0 8px #fffb,0 0 2px #fff8}.wall.pale .week b{color:inherit}.wall.pale .top .btn{background:#fffc;color:#17191a;text-shadow:none}.wall.pale .site:hover,.wall.pale button.week:hover{background:#fff7}
 /* over a picture, text sits on frosted glass, so it stays readable whatever is behind it */
-.wall .in>:not(.find){background:#0b0c0d80;backdrop-filter:blur(20px) saturate(1.3);border-radius:22px;padding:16px 24px}.wall .in>.week{margin:0;padding:10px 16px;border-radius:14px}.wall .in>button.week:hover{background:#0b0c0da6}.wall.pale .in>:not(.find){background:#ffffff94}.wall.pale .in>button.week:hover{background:#ffffffc4}
+.wall .in>:not(.find,.perch){background:#0b0c0d80;backdrop-filter:blur(20px) saturate(1.3);border-radius:22px;padding:16px 24px}.wall .in>.week{margin:0;padding:10px 16px;border-radius:14px}.wall .in>button.week:hover{background:#0b0c0da6}.wall.pale .in>:not(.find,.perch){background:#ffffff94}.wall.pale .in>button.week:hover{background:#ffffffc4}
 .private .in{max-width:620px}
+
+/* the owl, and what drifts behind it */
+.sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}.sky[hidden]{display:none}.home .in{position:relative}
+.perch{position:relative;display:grid;justify-items:center;margin-bottom:-14px;--sea:#7cc4a8}.light .perch{--sea:#2f8a6c}.wall .perch{--sea:#7cc4a8}
+.owl{width:124px;height:121px;border-radius:40px;touch-action:manipulation}.owl svg{width:100%;height:100%;overflow:visible}.owl .all{transform-box:fill-box;transform-origin:50% 100%}
+.owl .b{fill:var(--mark)}.owl .r{stroke:var(--mark);stroke-width:2;stroke-linejoin:round}.owl .h{fill:var(--bg)}.owl .k{stroke:var(--bg);stroke-width:2;stroke-linejoin:round}
+.owl .lid{fill:color-mix(in srgb,var(--mark) 90%,#000);transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0);transition:transform .15s}.owl.shut .lid{transform:none}
+.owl .arc,.owl .smile{fill:none;stroke-width:3.2;stroke-linecap:round;opacity:0}.owl .arc{stroke:var(--bg);transition:opacity .1s}.owl .smile{stroke:var(--mark)}.owl.shut .arc,.owl.happy .smile{opacity:1}.owl.shut .e{opacity:0;transition:opacity 0s .13s}
+.owl.happy .e,.owl.happy .arc{opacity:0}.owl.happy .lid{transform:scaleY(0)}
+.owl .phones{opacity:0;transform:translateY(-12px);transition:opacity .35s,transform .35s}.owl .phones path{fill:none;stroke:var(--sea);stroke-width:4}.owl .phones rect{fill:var(--sea)}.owl.focus .phones{opacity:1;transform:none}
+.owl[data-level="0"] *{transition:none!important}
+.owl.hop .all{animation:hop .5s cubic-bezier(.3,1.6,.5,1)}.owl.tilt .all{animation:tilt .7s}.owl.gulp .all{animation:gulp .4s}
+@keyframes hop{40%{transform:translateY(-8px) scale(.97,1.05)}75%{transform:scale(1.04,.96)}}@keyframes tilt{30%{transform:rotate(-9deg)}70%{transform:rotate(8deg)}}@keyframes gulp{40%{transform:scale(1.1,.9)}70%{transform:scale(.97,1.04)}}
+.says{position:absolute;top:38px;left:calc(50% + 72px);font-size:13.5px;line-height:1.3;padding:5px 12px;border-radius:12px;background:var(--text);color:var(--bg);opacity:0;transform:translateX(-6px);transition:opacity .25s,transform .25s;z-index:3;pointer-events:none;white-space:nowrap}.says.on{opacity:1;transform:none}
+@media(max-width:760px){.says{top:100%;left:auto;margin-top:-6px}}
+.left{color:var(--dim);font-size:14px}.left b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}.wall .left{background:#0b0c0dcc;color:#e2e0da;border-radius:12px;padding:4px 12px}.wall .left b{color:#fff}
+.ad{position:absolute;top:30px;left:calc(50% - 210px);padding:6px 12px;border-radius:6px;background:#ffe600;color:#8a1010;font-size:13px;font-weight:600;transition:transform .65s cubic-bezier(.6,-.2,.8,.5),opacity .12s .55s;pointer-events:none}.ad.go{transform:translate(190px,38px) scale(.1) rotate(200deg);opacity:0}
+.z{position:absolute;left:calc(50% + 48px);top:26px;color:var(--mark);font-size:19px;font-weight:600;pointer-events:none;animation:doze 2.4s ease-out forwards}@keyframes doze{from{opacity:0}30%{opacity:1}to{opacity:0;transform:translate(22px,-34px) scale(1.4)}}
+[data-motion="2"] .site .tile{transition:transform .25s cubic-bezier(.3,1.7,.5,1)}[data-motion="2"] :not(.edit)>.sites .site:hover .tile{transform:translateY(-4px)}
 
 /* library and settings */
 .shell{display:grid;grid-template-columns:240px minmax(0,760px);justify-content:center;gap:48px;padding:40px 32px 80px}

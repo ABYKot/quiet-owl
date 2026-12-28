@@ -71,8 +71,9 @@ public class SettingsActivity extends Activity {
         l.addView(r);
     }
 
-    private void pick(String title, final String[] items, final String key) {
-        new Ui.Ask(this).setTitle(title).setSingleChoiceItems(items, app.prefs().getInt(key, 0), new DialogInterface.OnClickListener() {
+    private void pick(String title, final String[] items, final String key) { pick(title, items, key, 0); }
+    private void pick(String title, final String[] items, final String key, int def) {
+        new Ui.Ask(this).setTitle(title).setSingleChoiceItems(items, app.prefs().getInt(key, def), new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int i) { app.prefs().edit().putInt(key, i).apply(); d.dismiss(); if (key.equals("theme")) recreate(); else draw(); }
         }).show();
     }
@@ -102,6 +103,8 @@ public class SettingsActivity extends Activity {
         row("Home wallpaper", Walls.name(), new View.OnClickListener() { public void onClick(View v) {
             Walls.choose(SettingsActivity.this, new Runnable() { public void run() { photo(); } }, new Runnable() { public void run() { recreate(); } });
         } });
+        row("Animations", Perch.LEVELS[Perch.level(app)] + ". The owl, and what moves on Home. Rests in battery saver.", new View.OnClickListener() { public void onClick(View v) { pick("Animations", Perch.LEVELS, "motion", Perch.level(app)); } });
+        row("Moving background", Perch.SKIES[app.prefs().getInt("sky", 1)], new View.OnClickListener() { public void onClick(View v) { pick("Moving background", Perch.SKIES, "sky", 1); } });
         toggle("Match the wallpaper", "Quiet Owl takes its colours from your picture. With the theme on automatic it also turns light or dark to suit it.", "match", true);
 
         head("Video");

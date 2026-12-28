@@ -114,8 +114,10 @@ namespace QuietOwl {
         public void Watched(string url, string title, double pos, double len) { lock (gate) { Item i = Later.Find(x => x.url == url); if (i == null) return; i.pos = pos; i.len = len; if (!string.IsNullOrEmpty(title)) i.title = title; dirty.Add("later"); } }
 
         // blocked this week
-        int hits;
-        public void Hit() { Interlocked.Increment(ref hits); }
+        int hits, caught;
+        public void Hit() { Interlocked.Increment(ref hits); Interlocked.Increment(ref caught); }
+        /** How many were blocked since this was last asked, for the owl on the home page. */
+        public int Caught() { return Interlocked.Exchange(ref caught, 0); }
         static long Day { get { return (long)(DateTime.Now.Date - new DateTime(2020, 1, 1)).TotalDays; } }
         public int Week() {
             int n = Interlocked.Exchange(ref hits, 0); long d = Day;

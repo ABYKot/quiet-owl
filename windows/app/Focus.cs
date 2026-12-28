@@ -25,7 +25,7 @@ namespace QuietOwl {
             store.Set("focus.end", null); store.Set("focus.start", null); store.Count("f", min); top.Invalidate(); FocusPages();
             if (done) { System.Media.SystemSounds.Asterisk.Play(); Tell("Well done. " + min + (min == 1 ? " minute" : " minutes") + " of focus, and your sites are open again.", "Start another", () => FocusStart(store.Int("focus.min", 25))); }
         }
-        void FocusPages() { foreach (Tab t in tabs) if (t.Core != null && t.Url.StartsWith(Tab.OWN + "focus")) t.Core.PostWebMessageAsJson(State("focus", t.Priv, null, t)); }
+        void FocusPages() { foreach (Tab t in tabs) if (t.Core != null && t.Url.StartsWith(Tab.OWN + "focus")) t.Core.PostWebMessageAsJson(State("focus", t.Priv, null, t)); else if (t.Core != null && !t.Priv && t.Url.StartsWith(Tab.OWN + "home")) t.Core.PostWebMessageAsJson("{\"page\":\"owl\",\"end\":" + (Focusing ? FocusEnd : 0) + "}"); }
         void FocusTick() { if (FocusEnd != 0 && !Focusing) FocusStop(); else if (Focusing) top.Invalidate(); }
         void FocusSite(string typed, bool add) {
             string s = Hosts.site(Hosts.of(Typed(typed ?? "") ?? "")); if (!add) s = typed; if (string.IsNullOrEmpty(s) || add && s.IndexOf('.') < 0) { Tell("Enter a site, such as example.com", null, null); return; }

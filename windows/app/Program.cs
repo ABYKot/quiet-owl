@@ -12,8 +12,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("Quiet Owl")]
 [assembly: System.Reflection.AssemblyCompany("AYK Dev Arena")]
 [assembly: System.Reflection.AssemblyDescription("A quiet browser that blocks ads, trackers and scams")]
-[assembly: System.Reflection.AssemblyVersion("1.4.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.0.0")]
 [assembly: System.Reflection.AssemblyCopyright("GPL-3.0")]
 
 namespace QuietOwl {

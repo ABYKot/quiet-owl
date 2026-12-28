@@ -114,7 +114,7 @@ public class App extends Application implements Engine.Source {
 
     /** "owner/name" on GitHub. Empty: no update check. */
     static final String REPO = "ayk-arena/quiet-owl";
-    static final String VERSION = "5.6";
+    static final String VERSION = "5.7";
     interface Found { void found(String version, String url); }
 
     void checkUpdate(final Found cb) {
@@ -328,7 +328,7 @@ public class App extends Application implements Engine.Source {
     String searchUrl(String q) { return SEARCH[Math.min(SEARCH.length - 1, prefs().getInt("search", 0))][1] + android.net.Uri.encode(q); }
 
     // counts per day, for "blocked this week"
-    final java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger();
+    final java.util.concurrent.atomic.AtomicInteger hits = new java.util.concurrent.atomic.AtomicInteger(), caught = new java.util.concurrent.atomic.AtomicInteger();      // caught: since Home was last shown
     private static long day() { return (System.currentTimeMillis() + java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())) / 86400000L; }
     void flushHits() {
         int n = hits.getAndSet(0);

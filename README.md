@@ -9,7 +9,7 @@ A free, quiet browser for Android and Windows. It blocks ads, pop-ups, trackers 
 - Blocks ads, pop-ups, forced redirects and trackers, with filters that update by themselves
 - Warns about dangerous and copycat sites, tries secure connections first, cleans tracking codes from links and checks downloads
 - Adds 10-second skip, speed, a sleep timer, Watch later and Continue watching to any site's video
-- Reader view, private tabs, bookmarks, history, wallpapers, dark and light themes, backup file
+- Reader view, private tabs, bookmarks, history, wallpapers, a living owl with moving backgrounds, dark and light themes, backup file
 - Android only: ad filter for Chrome, Brave, Opera and other browsers, translation, offline pages, tab groups, QR scanner, app lock
 
 It does not hide your IP address and cannot remove a virus already on a device. No blocker stops everything.
