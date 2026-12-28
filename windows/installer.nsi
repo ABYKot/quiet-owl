@@ -9,11 +9,12 @@ InstallDirRegKey HKCU "Software\Quiet Owl" "Folder"
 SetCompressor /SOLID lzma
 ManifestDPIAware true
 !define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\Quiet Owl"
-VIProductVersion 1.4.0.0
+VIProductVersion 1.4.1.0
 VIAddVersionKey ProductName "Quiet Owl"
 VIAddVersionKey FileDescription "Quiet Owl setup"
-VIAddVersionKey FileVersion "1.4"
-VIAddVersionKey ProductVersion "1.4"
+VIAddVersionKey FileVersion "1.4.1"
+VIAddVersionKey ProductVersion "1.4.1"
+VIAddVersionKey CompanyName "AYK Dev Arena"
 VIAddVersionKey LegalCopyright "GPL-3.0"
 !define MUI_ICON app/owl.ico
 !define MUI_UNICON app/owl.ico
@@ -83,7 +84,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Quiet Owl" "Folder" "$INSTDIR"
   WriteRegStr HKCU "${UN}" "DisplayName" "Quiet Owl"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.4"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.4.1"
   WriteRegStr HKCU "${UN}" "Publisher" "AYK Dev Arena"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\QuietOwl.exe"
   WriteRegStr HKCU "${UN}" "InstallLocation" "$INSTDIR"

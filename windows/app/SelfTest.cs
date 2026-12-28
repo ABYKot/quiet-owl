@@ -1,3 +1,4 @@
+#if SELFTEST      // only in the build that runs the checks, never in the one people download
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -17,7 +18,6 @@ namespace QuietOwl {
     static class SelfTest { public static void Run(MainForm f, string o) { f.TestTo(o); } public static void Look(MainForm f, string o) { f.LookTo(o); } }
 
     sealed partial class MainForm {
-        internal string EngineArgs = "";
         internal async void LookTo(string dir) {      // the window alone, without a browser engine
             await Task.Delay(1500); string[] n = { "Sudoku Arena", "How the Mumbai local runs on time - YouTube", "Indian scops owl", "Private", "Internet Archive: a long page title that does not fit" }, u = { "https://sudoku-arena.net/", "https://www.youtube.com/watch?v=a", "https://en.wikipedia.org/wiki/Owl", Tab.OWN + "home", "https://archive.org/details/movies" };
             for (int i = 0; i < 5; i++) tabs.Add(new Tab { Title = n[i], Url = u[i], Top = Hosts.of(u[i]), Priv = i == 3, Blocked = i * 14, Loud = i == 1 }); cur = tabs[1]; store.SetMark(null, u[1], n[1], ""); top.Place(); top.Address(); Titles();
@@ -31,7 +31,7 @@ namespace QuietOwl {
             Directory.CreateDirectory(dir); var log = new StringBuilder(); int bad = 0, n = 0; Action<string, bool, string> ok = (what, good, more) => { n++; if (!good) bad++; log.AppendLine((good ? "ok    " : "FAIL  ") + what + (more == null ? "" : "   [" + more + "]")); File.WriteAllText(Path.Combine(dir, "report.txt"), log.ToString()); };
             Log = s => { log.AppendLine("      " + s); };
             var srv = new TcpListener(IPAddress.Loopback, 0); srv.Start(); int port = ((IPEndPoint)srv.LocalEndpoint).Port; new Thread(() => { while (true) { try { var c = srv.AcceptTcpClient(); ThreadPool.QueueUserWorkItem(_ => Serve(c, port)); } catch (Exception) { return; } } }) { IsBackground = true }.Start();
-            EngineArgs = " --host-resolver-rules=\"MAP *.test 127.0.0.1\""; store.Set("restore", false); store.Set("updated", Store.Now); store.Set("threats", Store.Now);
+            EngineArgs = " --host-resolver-rules=\"MAP *.test 127.0.0.1\""; store.Set("restore", false); store.Set("upd.checked", Store.Now); store.Set("updated", Store.Now); store.Set("threats", Store.Now);
             Started = async () => {
                 try {
                     ok("engine " + env.BrowserVersionString, true, null); ok("lists", guard.Engine.ruleCount > 100000 && guard.ThreatCount > 100000, guard.Engine.ruleCount + " rules, " + guard.ThreatCount + " danger sites"); ok("scale", true, Dots + " dpi, " + Environment.OSVersion.Version);
@@ -100,8 +100,9 @@ namespace QuietOwl {
         /** The features new in 1.3. */
         async Task TestNew(Tab t, string a, string dir, Action<string, bool, string> ok, Func<Func<bool>, int, Task<bool>> until, Func<string, Task<string>> js) {
             // menus: a press inside the page, which Windows Forms never hears about
-            TopMost = true; Cursor.Position = PointToScreen(new Point(ClientSize.Width / 3, ClientSize.Height * 2 / 3)); Do("more"); await Task.Delay(400); bool was = MenuLook.IsOpen; await Pic(dir, "6 menu"); Do("more"); await Task.Delay(300); if (GetAncestor(WindowFromPoint(Cursor.Position), 2) == Handle) { mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); } else Log("another window is in the way: no click made"); ok("menu closes on a click in the page", was && await until(() => !MenuLook.IsOpen, 1500), "was open " + was);
-            int shut = 0, tries = 0; for (int i = 0; i < 25; i++) { Do("more"); await Task.Delay(120 + i * 3); if (!MenuLook.IsOpen || GetAncestor(WindowFromPoint(Cursor.Position), 2) != Handle) { MenuLook.CloseOpen(); await Task.Delay(280); continue; } tries++; mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); if (await until(() => !MenuLook.IsOpen, 400)) shut++; MenuLook.CloseOpen(); await Task.Delay(60); } ok("even the quickest taps close it", tries > 15 && shut == tries, shut + " of " + tries); TopMost = false;
+            TopMost = true; Activate(); Cursor.Position = PointToScreen(new Point(ClientSize.Width / 3, ClientSize.Height * 2 / 3)); Do("more"); await Task.Delay(400); bool was = MenuLook.IsOpen; await Pic(dir, "6 menu"); Do("more"); await Task.Delay(300); if (GetAncestor(WindowFromPoint(Cursor.Position), 2) == Handle) { mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); } else Log("another window is in the way: no click made"); ok("menu closes on a click in the page", was && await until(() => !MenuLook.IsOpen, 1500), "was open " + was);
+            int shut = 0, tries = 0; for (int i = 0; i < 25; i++) { Do("more"); await Task.Delay(120 + i * 3); if (!MenuLook.IsOpen || GetAncestor(WindowFromPoint(Cursor.Position), 2) != Handle) { MenuLook.CloseOpen(); await Task.Delay(280); continue; } tries++; mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); if (await until(() => !MenuLook.IsOpen, 400)) shut++; MenuLook.CloseOpen(); await Task.Delay(60); } ok("even the quickest taps close it", tries > 15 && shut == tries, shut + " of " + tries);
+            cur.Web.Focus(); await Task.Delay(300); Do("more"); await Task.Delay(300); string during = await cur.Core.ExecuteScriptAsync("document.hasFocus()"); MenuLook.CloseOpen(); await Task.Delay(300); string after = await cur.Core.ExecuteScriptAsync("document.hasFocus()"); ok("the page can be typed in again after a menu", after == "true", during + " then " + after); TopMost = false;
             // bookmarks bar
             store.SetMark(null, a + "two", "Second page", ""); store.SetMark(null, "https://archive.org/", "Internet Archive", "Reading"); store.SetMark(null, "https://en.wikipedia.org/", "Wikipedia", "Reading"); for (int i = 0; i < 16; i++) store.SetMark(null, "https://example.com/" + i, "Bookmark number " + i, ""); await Task.Delay(400);
             ok("bookmarks bar", marks.Visible && marks.Top == top.Bottom && marks.Count == 18 && marks.Shown > 3 && marks.Shown < 18 && t.Web.Top == marks.Bottom, marks.Shown + " of " + marks.Count); await Pic(dir, "7 bookmarks bar"); marks.Open(a + "two", "here"); ok("bookmark opens", await until(() => t.Url.EndsWith("/two") && !t.Loading, 8000), t.Url);
@@ -162,3 +163,4 @@ namespace QuietOwl {
         }
     }
 }
+#endif

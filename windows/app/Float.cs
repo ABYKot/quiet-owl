@@ -70,9 +70,12 @@ namespace QuietOwl {
             try {
                 if (!await Find()) { Site(); return; }
                 // pages may only go full screen after a key or click, and only with the keyboard: give this one a key that no site uses
-                Activate(); T.Web.Focus(); await Task.Delay(250); await run("window.focus()"); foreach (string k in new[] { "rawKeyDown", "keyUp" }) await T.Core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"" + k + "\",\"key\":\"F24\",\"code\":\"F24\",\"windowsVirtualKeyCode\":135}");
+                // another window may take the focus just then, so ask up to three times
+                for (int n = 0; n < 3 && !IsDisposed && T.Core != null && !T.Core.ContainsFullScreenElement; n++) {
+                Activate(); T.Web.Focus(); await Task.Delay(250 + n * 250); await run("window.focus()"); foreach (string k in new[] { "rawKeyDown", "keyUp" }) await T.Core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"" + k + "\",\"key\":\"F24\",\"code\":\"F24\",\"windowsVirtualKeyCode\":135}");
                 await run("(()=>{const v=" + FIND + ";if(!v)return;if(!document.qoFloat){const s=new CSSStyleSheet();s.replaceSync('.ytp-chrome-bottom,.ytp-chrome-top,.ytp-gradient-top,.ytp-gradient-bottom,.ytp-overlays-container,.ytp-generic-popup{display:none!important}video:fullscreen{object-fit:contain!important;background:#000!important}video:fullscreen::-webkit-media-controls{display:none!important}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,s];Object.defineProperty(document,'qoFloat',{value:s,configurable:true})}const p=v.closest('#movie_player,.html5-video-player');(p||v).requestFullscreen().catch(e=>{document.qoWhy=String(e)})})()");
-                for (int i = 0; i < 20 && !T.Core.ContainsFullScreenElement; i++) await Task.Delay(75);
+                for (int i = 0; i < 20 && T.Core != null && !T.Core.ContainsFullScreenElement; i++) await Task.Delay(75);
+                }
                 if (IsDisposed || T.Core == null) return; if (!T.Core.ContainsFullScreenElement) { Log("no full screen: " + await run("document.qoWhy+' '+(navigator.userActivation&&navigator.userActivation.isActive)+' '+document.visibilityState+' '+!!document.fullscreenElement")); Site(); return; }
                 OnlyVideo = true; if (!full) { var r = Bounds; r.Height = Tall(r.Width); Bounds = Keep(r); } last = MousePosition; still = 0; Place(); Look();
             } catch (Exception) { if (!IsDisposed) Site(); } finally { entering = false; }

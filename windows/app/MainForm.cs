@@ -16,7 +16,7 @@ using QuietOwl.Core;
 namespace QuietOwl {
     /** The browser window. */
     sealed partial class MainForm : Form, TopBar.IHost {
-        public const string VERSION = "1.4";
+        public const string VERSION = "1.4.1"; internal string EngineArgs = "";
         public readonly Store store; public readonly Guard guard; readonly string data;
         readonly TopBar top; VideoStrip strip; OverVideo overlay; readonly VideoState video = new VideoState(); readonly Notice notice = new Notice(); readonly Suggest suggest = new Suggest(); readonly Panel blank = new Panel();
         readonly List<Tab> tabs = new List<Tab>(); readonly List<string> closed = new List<string>(); Tab cur; CoreWebView2Environment env; string script; Task ready;

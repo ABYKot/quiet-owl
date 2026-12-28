@@ -77,25 +77,17 @@ namespace QuietOwl {
         protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e) { if (e.Image != null) e.Graphics.DrawImage(e.Image, new Rectangle(e.ImageRectangle.X, (e.Item.Height - e.ImageRectangle.Height) / 2, e.ImageRectangle.Width, e.ImageRectangle.Height)); }
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) { e.ArrowColor = Ui.MUTED; base.OnRenderArrow(e); }
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) { Ui.Icon(e.Graphics, "check", new RectangleF(e.ImageRectangle.X, e.ImageRectangle.Y, e.ImageRectangle.Width, e.ImageRectangle.Height), Ui.Dp(18), Ui.INK); }
-        // Web pages live in another process, so Windows Forms never hears a click on one and a menu would stay open. While a menu is open, look for that ourselves.
-        static ContextMenuStrip open; static string openId = "", shutId = ""; static int shutAt; static readonly Timer watch = Watch();
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int k); [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p); [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-        static IntPtr front;
-        // Windows reports each mouse press while a menu is open, so even the quickest tap is noticed. Gone again as soon as the menu closes.
-        delegate IntPtr Mouse(int code, IntPtr what, IntPtr info); static readonly Mouse heard = Heard; static IntPtr ear;
-        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, Mouse f, IntPtr mod, uint thread); [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h); [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr what, IntPtr info); [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
-        static IntPtr Heard(int code, IntPtr what, IntPtr info) {
-            int w = (int)what; var m = open;
-            if (code >= 0 && (w == 0x201 || w == 0x204 || w == 0x207) && m != null && m.IsHandleCreated) { var p = new Point(System.Runtime.InteropServices.Marshal.ReadInt32(info), System.Runtime.InteropServices.Marshal.ReadInt32(info, 4)); if (!(Control.FromHandle(WindowFromPoint(p)) is ToolStripDropDown)) m.BeginInvoke((Action)(() => { if (open == m) CloseOpen(); })); }
-            return CallNextHookEx(IntPtr.Zero, code, what, info);
-        }
-        static void Listen(bool on) { if (ear != IntPtr.Zero) { UnhookWindowsHookEx(ear); ear = IntPtr.Zero; } if (on) ear = SetWindowsHookEx(14, heard, GetModuleHandle(null), 0); }
-        static Timer Watch() {
-            var t = new Timer { Interval = 30 }; t.Tick += (s, e) => {
-                if (open == null || !open.Visible) { t.Stop(); return; }
-                bool press = new[] { 1, 2, 4 }.Any(k => (GetAsyncKeyState(k) & 0x8001) != 0);
-                if ((GetAsyncKeyState(27) & 0x8001) != 0 || GetForegroundWindow() != front && !(Control.FromHandle(GetForegroundWindow()) is ToolStripDropDown) || press && !(Control.FromHandle(WindowFromPoint(Cursor.Position)) is ToolStripDropDown)) CloseOpen();
-            }; return t;
+        // Web pages live in another process, so Windows Forms never hears a click on one. While a menu is open our own window holds the
+        // keyboard focus, so a click on a page always moves it there. The web control does not announce that, so we look at our own focus.
+        static ContextMenuStrip open; static string openId = "", shutId = ""; static int shutAt; static Form host; static Control had; static IntPtr held; static readonly Timer watch = Watch();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetFocus();      // this app's own focus only
+        static Timer Watch() { var t = new Timer { Interval = 30 }; t.Tick += (s, e) => { if (!IsOpen) t.Stop(); else if (host != null && GetFocus() != held) CloseOpen(); }; return t; }
+        static void Left(object s, EventArgs e) { CloseOpen(); }
+        static void Hold() { host = Form.ActiveForm; if (host == null) return; had = Control.FromChildHandle(GetFocus()) as Microsoft.Web.WebView2.WinForms.WebView2; if (had != null) { host.ActiveControl = null; if (GetFocus() != host.Handle) host.Focus(); } host.Deactivate += Left; held = GetFocus(); watch.Start(); }
+        static void Return(bool now) {
+            Form h = host; Control c = had; host = null; had = null; if (h == null) return; h.Deactivate -= Left; if (c == null) return;
+            Action back = () => { if (!h.IsDisposed && !c.IsDisposed && c.Visible && c.FindForm() == h && h.ActiveControl == null) c.Focus(); };
+            if (now) back(); else { EventHandler once = null; once = (s, e) => { h.Activated -= once; back(); }; h.Activated += once; }
         }
         public static bool IsOpen { get { return open != null && open.Visible; } }
         public static void CloseOpen() { if (IsOpen) open.Close(ToolStripDropDownCloseReason.AppClicked); }
@@ -103,8 +95,8 @@ namespace QuietOwl {
         public static bool JustClosed(string id) { return id == openId && IsOpen || id == shutId && Environment.TickCount - shutAt < 250; }
         public static ContextMenuStrip New(string id = "") {
             CloseOpen(); var m = new ContextMenuStrip { Renderer = new MenuLook(), Font = Ui.Font(13.5f, false), BackColor = Ui.CARD, ImageScalingSize = new Size(Ui.Dp(18), Ui.Dp(18)), Padding = new Padding(Ui.Dp(4)) };
-            m.Opened += (s, e) => { open = m; openId = id; front = GetForegroundWindow(); foreach (int k in new[] { 1, 2, 4, 27 }) GetAsyncKeyState(k); watch.Start(); Listen(true); };
-            m.Closed += (s, e) => { shutId = id; shutAt = Environment.TickCount; if (open == m) { open = null; openId = ""; Listen(false); } }; return m;
+            m.Opened += (s, e) => { open = m; openId = id; Hold(); };
+            m.Closed += (s, e) => { shutId = id; shutAt = Environment.TickCount; if (open == m) { open = null; openId = ""; Return(Form.ActiveForm == host); } }; return m;
         }
         public static ToolStripMenuItem Add(ToolStripItemCollection to, string icon, string text, string keys, Action act) {
             var i = new ToolStripMenuItem(text) { Padding = new Padding(0, Ui.Dp(5), 0, Ui.Dp(5)), ShortcutKeyDisplayString = keys };
