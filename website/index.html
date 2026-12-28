@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Owl: a browser that blocks ads, trackers and scams</title>
+<meta name="description" content="Quiet Owl is a free browser for Android and Windows. It blocks ads, pop-ups, trackers and scam sites, and gives every video skip, speed and sleep controls.">
+<meta name="theme-color" content="#151617">
+<meta property="og:title" content="Quiet Owl, the browser that goes quiet">
+<meta property="og:description" content="Free for Android and Windows. Blocks ads, pop-ups, trackers and scam sites.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://ayk-arena.github.io/quiet-owl/assets/share.jpg">
+<link rel="icon" href="assets/icon.png">
+<link rel="preload" href="assets/600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.6v5.4c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 1 1 9.8 4.5a6.5 6.5 0 0 0 9.7 9.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></g></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m-4.5-4.500L12 15l4.500-4.500M5 19.500h14" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.600v14H7zM13.400 5H17v14h-3.600z" fill="currentColor"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M12 5.200a7.600 7.600 0 1 1-7.200 5.200M12.300 2.400L9.200 5.300l3.100 2.900" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="16" font-size="7.500" font-weight="600" text-anchor="middle" fill="currentColor">10</text></symbol>
+<symbol id="i-fwd" viewBox="0 0 24 24"><path d="M12 5.200a7.600 7.600 0 1 0 7.200 5.200M11.700 2.400l3.100 2.900-3.100 2.900" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="16" font-size="7.500" font-weight="600" text-anchor="middle" fill="currentColor">10</text></symbol>
+<symbol id="owl" viewBox="23 26 62 62"><path class="body" d="M27 30C34 31 39 34 42 38H66C69 34 74 31 81 30C83 38 83 44 81 49V60C81 76 69 85 54 85C39 85 27 76 27 60V49C25 44 25 38 27 30z"/></symbol>
+<g id="sudoku"><rect width="54" height="54" rx="13" fill="#fff"/><path d="M8 8h38v38H8z" fill="none" stroke="#1b2a4a" stroke-width="2.600"/><rect x="20.700" y="20.700" width="12.600" height="12.600" fill="#2f6fed"/><path d="M20.700 8v38M33.300 8v38M8 20.700h38M8 33.300h38" stroke="#1b2a4a" stroke-width="1.700"/></g>
+</defs></svg>
+
+<header class="bar" id="bar">
+  <a class="brand" href="#top" aria-label="Quiet Owl, top of page"><svg class="owl mini" viewBox="23 26 62 62" data-owl></svg>Quiet Owl</a>
+  <nav aria-label="Main"><a href="#video">Video</a><a href="#safety">Safety</a><a href="#features">Features</a><a href="#questions">Questions</a></nav>
+  <button class="round" id="theme" aria-label="Switch between dark and light"><svg><use href="#i-sun"/></svg></button>
+  <a class="btn main" href="#download">Download</a>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="words">
+    <h1>The web, gone quiet</h1>
+    <p class="lead">Quiet Owl is a free browser for Android and Windows. It blocks ads, pop-ups, trackers and scam sites, and gives every video the controls it should have had.</p>
+    <div class="acts"><a class="btn main big" id="get" href="#download"><svg><use href="#i-down"/></svg><span>Download free</span></a><button class="btn big" id="noise" aria-pressed="false">Bring the noise back</button></div>
+    <p class="fine">No account and no subscription. The code is open for anyone to read.</p>
+  </div>
+  <div class="stage" id="stage" aria-label="A web page full of ads. The owl opens its eyes and the ads disappear." role="img">
+    <svg class="owl big" viewBox="23 26 62 62" data-owl></svg>
+    <div class="win">
+      <div class="wbar"><i></i><i></i><i></i><span class="pill"><svg><use href="#i-shield"/></svg><b id="count">0</b><em>films.example</em></span></div>
+      <div class="page"><div class="poster" data-scene></div><div class="lines"><strong>The General</strong><span></span><span></span><span class="s"></span></div><div class="trio"><i></i><i></i><i></i></div></div>
+      <div class="ads" id="ads"></div>
+    </div>
+  </div>
+</section>
+
+<section class="ride" id="video">
+  <div class="cap"><h2>Every video gets proper controls</h2><p>Many streaming sites leave out the 10-second skip, or it stops working. Quiet Owl notices and adds its own. This one is live, so try it.</p></div>
+  <div class="player" id="player">
+    <div class="screen" id="screen"><div class="view" data-scene="live"></div><div class="flash" id="flash" aria-hidden="true"></div><div class="night" id="night"><svg class="owl" viewBox="23 26 62 62" data-owl="rest"></svg><p>Paused by the sleep timer</p></div></div>
+    <div class="ctl">
+      <button data-v="back" aria-label="Back 10 seconds"><svg><use href="#i-back"/></svg></button>
+      <button data-v="play" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+      <button data-v="fwd" aria-label="Forward 10 seconds"><svg><use href="#i-fwd"/></svg></button>
+      <span class="time" id="time">32:16 / 1:18:54</span>
+      <input type="range" id="seek" min="0" max="4734" value="1936" aria-label="Position in the video">
+      <button data-v="speed" class="txt" aria-label="Playback speed">1×</button>
+      <button data-v="sleep" class="wide"><svg><use href="#i-moon"/></svg><span id="sleep">Sleep timer</span></button>
+    </div>
+  </div>
+  <ul class="notes"><li><b>Watch later</b>Save a video from any site to one list. It remembers where you stopped.</li><li><b>Sleep timer</b>Pause after 15 to 90 minutes, or when this video ends.</li><li><b>Ads inside the player</b>Skipped where the site allows it, removed where it does not.</li></ul>
+</section>
+
+<section class="safe" id="safety">
+  <h2>It watches the address, so you don’t have to</h2>
+  <div class="try">
+    <form class="card spot" id="spot">
+      <h3>Spot the copy</h3>
+      <p>Scammers buy addresses that look almost right. Type one, or pick an example.</p>
+      <div class="field"><svg><use href="#i-shield"/></svg><input id="addr" value="gooogle.com" spellcheck="false" autocomplete="off" autocapitalize="none" aria-label="Web address to check"></div>
+      <div class="chips" id="eg"><button type="button">paypa1.com</button><button type="button">arnazon.in</button><button type="button">faceb00k.com</button><button type="button">wikipedia.org</button></div>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+    </form>
+    <div class="card wash">
+      <h3>Wash a link</h3>
+      <p>Shared links carry codes that follow you from site to site. Quiet Owl removes them when you open, copy or share.</p>
+      <div class="link" id="link" aria-live="polite"></div>
+      <button class="btn main" id="wash">Wash it</button>
+    </div>
+  </div>
+  <div class="facts">
+    <div><b data-n="143523">143,523</b><span>known malware, scam and fake-shop sites checked on your own device</span></div>
+    <div><b>HTTPS first</b><span>and a clear question before opening any site without it</span></div>
+    <div><b>Download guard</b><span>catches disguised files such as <code>movie.mp4.apk</code></span></div>
+    <div><b>Less to track</b><span>sites see fewer details that identify your phone or PC</span></div>
+  </div>
+  <p class="honest"><b>What it can’t do:</b> it does not hide your IP address, and it cannot remove a virus that is already on your device. No browser stops everything.</p>
+</section>
+
+<section class="both" id="devices">
+  <div class="cap"><h2>At home on your phone and your PC</h2><p>The same blocking engine and the same look. A backup file moves your sites and bookmarks between them.</p>
+  <div class="seg" role="group" aria-label="Theme"><button data-t="dark">Dark</button><button data-t="light">Light</button></div></div>
+  <div class="devices" id="devs">
+    <figure class="pc"><div class="wbar tabs"><span class="tab"><svg class="owl" viewBox="23 26 62 62" data-owl="still"></svg>New tab</span><u></u><u></u><u></u></div><img class="d" src="assets/pc-dark.webp" width="1280" height="760" alt="Quiet Owl home page on Windows, dark theme" loading="lazy"><img class="l" src="assets/pc-light.webp" width="1280" height="760" alt="Quiet Owl home page on Windows, light theme" loading="lazy"></figure>
+    <div class="phone" aria-label="Quiet Owl home screen on Android" role="img">
+      <div class="pbar"><svg class="owl" viewBox="23 26 62 62" data-owl="still"></svg><span>Search or enter a site</span></div>
+      <div class="watch"><div class="poster" data-scene></div><div class="row"><div><strong>The General</strong><span>47 min left</span></div><i><svg><use href="#i-play"/></svg></i></div></div>
+      <strong class="ys">Your sites</strong>
+      <div class="sites"><div><svg viewBox="0 0 54 54"><use href="#sudoku"/></svg>Sudoku Arena</div><div><b style="background:#e8e2d3;color:#22282b">IA</b>Archive</div><div><b style="background:#2f6b57">W</b>Wikipedia</div><div><b style="background:#8c5a6a">N</b>News</div></div>
+      <div class="week"><svg><use href="#i-shield"/></svg>1,284 blocked this week</div>
+    </div>
+  </div>
+</section>
+
+<section class="list" id="features">
+  <h2>Everything in it</h2>
+  <p class="sub">All free. Safety features will never sit behind a payment.</p>
+  <div class="filter seg" role="group" aria-label="Show features for"><button data-f="all" aria-pressed="true">Everything</button><button data-f="a" aria-pressed="false">Android</button><button data-f="w" aria-pressed="false">Windows</button></div>
+  <div class="cols" id="cols"></div>
+</section>
+
+<section class="get" id="download">
+  <h2>Download Quiet Owl</h2>
+  <div class="pair">
+    <article class="card" id="android">
+      <h3>Android</h3><p>Version 5.5, 3.4 MB. Needs Android 10 or later.</p>
+      <a class="btn main big" href="https://github.com/ayk-arena/quiet-owl/releases/latest/download/Quiet-Owl.apk"><svg><use href="#i-down"/></svg>Download the APK</a>
+      <details><summary>How to install</summary><ol><li>Open the downloaded file.</li><li>If Android asks, allow your browser to install apps, then go back.</li><li>Tap Install. Play Protect may warn you, because the app is not on the Play Store.</li></ol></details>
+      <details><summary>Check the file</summary><p>SHA-256</p><code class="sum">bbf851c5d849ed96d0041b92201ed2571e8a3a19515c2912616587305eaea803</code></details>
+    </article>
+    <article class="card" id="windows">
+      <h3>Windows <span class="tag">Test version</span></h3><p>Version 1.1, 3.6 MB. Needs Windows 10 or 11.</p>
+      <a class="btn main big" href="https://github.com/ayk-arena/quiet-owl/releases/latest/download/Quiet-Owl-Setup.exe"><svg><use href="#i-down"/></svg>Download the installer</a>
+      <details><summary>How to install</summary><ol><li>Open Quiet-Owl-Setup.exe.</li><li>Windows may say “Windows protected your PC”, because the app is new and unsigned. Choose More info, then Run anyway.</li><li>It installs for your account only and does not need an administrator.</li></ol></details>
+      <details><summary>Check the file</summary><p>SHA-256</p><code class="sum">56fd6969c6cd5996423fa8191713ebfd4a0c8605d9f6d9a666bde972e97e4884</code></details>
+    </article>
+  </div>
+  <p class="fine">Only download Quiet Owl from this site or our GitHub page. The Windows version is new, so expect a few rough edges and please tell us about them.</p>
+</section>
+
+<section class="ask" id="questions">
+  <h2>Questions</h2>
+  <div>
+    <details><summary>Is it really free?</summary><p>Yes. There is no paid version and no account. If you want to help, report ads that get through, suggest features, or play a puzzle on our other project, Sudoku Arena.</p></details>
+    <details><summary>Will it block every ad?</summary><p>No blocker does. Quiet Owl uses the well-known uBlock Origin and EasyList filters and updates them by itself. If an ad gets through, you can hide it with a tap or report it from the shield menu.</p></details>
+    <details><summary>What do you collect about me?</summary><p>Nothing. History, bookmarks and blocking all stay on your device, and we have no server that receives them. The app does go online to fetch fresh filter lists, and pages are checked by the safety service built into your system’s web engine: Google Safe Browsing on Android, Microsoft SmartScreen on Windows. SmartScreen can be turned off in Settings.</p></details>
+    <details><summary>Can it block ads in my other browsers?</summary><p>On Android, yes. An optional blocker filters ads in Chrome, Brave, Opera and other browsers, all on the phone. It is off until you turn it on.</p></details>
+    <details><summary>Why is it not on the Play Store?</summary><p>Google Play does not accept apps that block ads inside other apps. We may offer a browser-only version there later.</p></details>
+    <details><summary>Why does a site I use look broken?</summary><p>Tap the shield in the address bar and turn protection off for that site, then tell us its address so we can fix it.</p></details>
+  </div>
+</section>
+
+<section class="arena">
+  <svg viewBox="0 0 54 54" aria-hidden="true"><use href="#sudoku"/></svg>
+  <div><h2>From the makers of Sudoku Arena</h2><p>Classic, Killer, Jigsaw and more. Playing a round is a kind way to support Quiet Owl.</p></div>
+  <a class="btn" href="https://sudoku-arena.net/">Play Sudoku Arena</a>
+</section>
+</main>
+
+<footer><div class="perch"><svg class="owl" viewBox="23 26 62 62" data-owl="rest"></svg></div><p>Quiet Owl is open source under GPLv3. It includes uBlock Origin and EasyList filters, HaGeZi threat lists, Mozilla Readability and Instrument Sans.</p><p><a href="mailto:ayk.dev.arena@gmail.com">ayk.dev.arena@gmail.com</a><a href="https://github.com/ayk-arena/quiet-owl">Source code</a><a href="privacy.html">Privacy</a></p></footer>
+<script src="scene.js"></script><script src="main.js"></script>
+</body></html>

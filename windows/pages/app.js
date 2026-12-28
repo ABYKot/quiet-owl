@@ -1,0 +1,117 @@
+/* The app's own pages. Everything shown comes from the app as text and is escaped here. */
+const W = window.chrome && chrome.webview, box = document.getElementById('app');
+const ask = (o) => W.postMessage(o);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const COLORS = ['#2d5e8c', '#2f6b57', '#a33b35', '#8c5a6a', '#7a5a1e', '#4b5563'];
+const tint = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) & 0xffffff; return COLORS[h % COLORS.length]; };
+const clock = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = (x) => String(x).padStart(2, '0'); return h ? h + ':' + p(m) + ':' + p(s % 60) : m + ':' + p(s % 60); };
+const left = (r) => r.len <= 0 ? '' : r.pos >= r.len - 1 ? 'Watched, ' : r.pos < 30 ? '' : Math.max(1, Math.round((r.len - r.pos) / 60)) + ' min left, ';
+const num = (n) => Number(n || 0).toLocaleString();
+const day = (t) => t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const icon = (n) => ICON[n] || '';
+let S = null, editing = false, q = '', timer = 0;
+
+const fav = (r, cls) => `<span class="${cls}" style="background:${tint(r.host)}">${esc((r.title || r.host || '?').trim()[0] || '?').toUpperCase()}<img alt="" data-fav src="/icon/${esc(encodeURIComponent(r.host))}"></span>`;
+const row = (r, sub, kill, more) => `<div class="r">${fav(r, 'fav')}<a class="t" href="${esc(r.url)}" data-open="${esc(r.url)}" title="${esc(r.url)}"><div>${esc(r.title)}</div><div class="small dim">${esc(sub)}</div></a>${more || ''}<button class="icon" data-do="${kill}" data-url="${esc(r.url)}" aria-label="Remove ${esc(r.title)}" title="Remove">${icon('close')}</button></div>`;
+const empty = (s) => `<div class="empty">${icon('rest')}<p>${s}</p></div>`;
+
+const NAV = [['home', 'home', 'Home'], ['later', 'later', 'Watch later'], ['bookmarks', 'star', 'Bookmarks'], ['history', 'clock', 'History'], ['safety', 'shield', 'Safety check'], ['settings', 'settings', 'Settings'], ['support', 'heart', 'Support us']];
+const shell = (title, sub, body, side) => `<div class="shell"><nav aria-label="Quiet Owl"><div class="name">${icon('mark')}Quiet Owl</div>${NAV.map((n) => `<button data-page="${n[0]}" class="${n[0] === S.page ? 'on' : ''}"${n[0] === S.page ? ' aria-current="page"' : ''}>${icon(n[1])}${n[2]}</button>`).join('')}</nav><main><header><div><h1>${title}</h1>${sub ? `<p class="dim">${sub}</p>` : ''}</div>${side || ''}</header>${body}</main></div>`;
+
+const VIEW = {
+  home() {
+    if (S.priv) return `<div class="home private"><div class="in"><form class="find" id="find">${icon('private')}<input type="text" name="q" autocomplete="off" spellcheck="false" placeholder="Search or enter a site privately" aria-label="Search or enter a site"></form><div><h1>Private tab</h1><p class="dim">History, cookies and site data from private tabs are forgotten when you close them all. Files you download and bookmarks you save stay on this PC. Your network and the sites you visit can still see you.</p></div></div></div>`;
+    const sites = S.sites.map((s) => `<a class="site" href="${esc(s.url)}" draggable="${editing}" data-site="${esc(s.url)}" title="${esc(s.url)}">${s.host === 'sudoku-arena.net' ? `<span class="tile">${icon('sudoku')}</span>` : fav(s, 'tile')}<span>${esc(s.title)}</span>${editing ? `<button class="x" data-do="site.remove" data-url="${esc(s.url)}" aria-label="Remove ${esc(s.title)}">${icon('close')}</button>` : ''}</a>`).join('');
+    const c = S.cont, l = (S.later || []).slice(0, 3);
+    return `<div class="home${S.wall ? ' wall' : ''}"${S.wall ? ` style="background-image:url(/wall/${esc(S.wall)}.jpg)"` : ''}><div class="in">
+      <form class="find" id="find">${icon('mark')}<input type="text" name="q" autocomplete="off" spellcheck="false" placeholder="Search or enter a site" aria-label="Search or enter a site"></form>
+      ${c || l.length ? `<div class="pair">${c ? `<div><div class="top"><h2>Continue watching</h2><button class="icon" data-do="cont.remove" aria-label="Remove ${esc(c.title)}" title="Remove">${icon('close')}</button></div><a class="card cont" href="${esc(c.url)}" data-open="${esc(c.url)}" style="color:inherit;text-decoration:none"><div><b>${esc(c.title)}</b><p class="dim small">${esc(left(c))}${esc(c.host)}</p></div><span class="play">${icon('play')}</span><span class="bar"><i style="width:${Math.min(100, 100 * c.pos / Math.max(1, c.len))}%"></i></span></a></div>` : ''}${l.length ? `<div><div class="top"><h2>Watch later</h2><button class="btn" data-page="later">See all</button></div><div class="card list">${l.map((r) => row(r, left(r) + r.host, 'later.remove')).join('')}</div></div>` : ''}</div>` : ''}
+      <div class="${editing ? 'edit' : ''}"><div class="top"><h2>Your sites</h2><button class="btn" data-edit>${editing ? 'Done' : 'Edit'}</button></div>${editing ? '<p class="dim small" style="margin-bottom:10px">Drag to rearrange. Click a site to rename it or change its address.</p>' : ''}<div class="sites">${sites}<button class="site" data-add><span class="tile add">${icon('plus')}</span><span>Add a site</span></button></div></div>
+      <div class="week">${icon('shield')}<span><b>${num(S.week)}</b> ads and trackers blocked this week</span></div></div></div>`;
+  },
+  later() { return shell('Watch later', S.rows.length ? S.rows.length + (S.rows.length === 1 ? ' video' : ' videos') : '', S.rows.length ? `<div class="card list">${S.rows.map((r) => row(r, left(r) + r.host, 'later.remove')).join('')}</div>` : empty('Open a video, then choose Add to Watch later in the menu.<br>You can also right-click any link.')); },
+  bookmarks() {
+    const m = q.toLowerCase(), rows = S.rows.filter((r) => (r.title + r.url).toLowerCase().includes(m)), folders = [...new Set(rows.map((r) => r.folder))].sort((a, b) => a.localeCompare(b));
+    const list = folders.map((f) => (f ? `<div class="day">${esc(f)}</div>` : '') + `<div class="card list">${rows.filter((r) => r.folder === f).map((r) => row(r, r.host, 'mark.remove', `<button class="icon" data-mark="${esc(r.url)}" aria-label="Edit ${esc(r.title)}" title="Edit">${icon('settings')}</button>`)).join('')}</div>`).join('');
+    return shell('Bookmarks', '', S.rows.length ? list || empty('No bookmark matches') : empty('Open a page, then click the star in the address bar.'), S.rows.length ? search() : '');
+  },
+  history() {
+    let last = '', out = '';
+    for (const r of S.rows) { const d = new Date(r.t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }); if (d !== last && !q) { out += (last ? '</div>' : '') + `<div class="day">${esc(d)}</div><div class="card list">`; last = d; } out += row(r, new Date(r.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ', ' + r.host, 'hist.remove'); }
+    return shell('History', S.on ? 'Kept on this PC only' : 'History is off. Turn it on in Settings.', S.rows.length ? (q ? '<div class="card list">' : '') + out + '</div>' : empty(q ? 'Nothing matches' : 'Pages you open will be listed here.'), `<div style="display:flex;gap:10px">${search()}${S.rows.length ? '<button class="btn" data-do="hist.clear">Clear all</button>' : ''}</div>`);
+  },
+  settings() {
+    const sw = (k, a, b) => `<div class="set"><div><div id="l-${k}">${a}</div>${b ? `<p>${b}</p>` : ''}</div><button class="sw" role="switch" aria-checked="${!!S[k]}" aria-labelledby="l-${k}" data-set="${k}"></button></div>`;
+    const sel = (k, a, b, o) => `<div class="set"><div><label for="s-${k}">${a}</label>${b ? `<p>${b}</p>` : ''}</div><select id="s-${k}" data-sel="${k}">${o.map((x, i) => `<option value="${i}"${i === S[k] ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
+    const act = (d, a, b, t) => `<div class="set"><div><div>${a}</div><p>${b}</p></div><button class="btn" data-do="${d}">${t}</button></div>`;
+    const chips = (l, d, f) => l.map((x) => `<span class="chip">${esc(f ? f(x) : x)}<button data-do="${d}" data-item="${esc(x)}" aria-label="Remove">${icon('close')}</button></span>`).join('');
+    const part = (t, b) => `<section><h2>${t}</h2><div class="card">${b}</div></section>`;
+    return shell('Settings', '', part('Browser',
+      act('default', 'Default browser', 'Open links from other apps in Quiet Owl', 'Choose') + sel('search', 'Search with', '', S.searches) + sw('restore', 'Reopen tabs', 'Bring back your tabs when Quiet Owl starts') + sw('passwords', 'Offer to save passwords', 'Kept by the browser engine on this PC, protected by your Windows account') + sel('skip', '10-second skip buttons', 'Shown under a video', ['When the site has none', 'Always', 'Never']))
+      + part('Appearance', sel('theme', 'Theme', '', ['Follow Windows', 'Light', 'Dark']) + `<div class="set" style="border-bottom:0"><div>Home wallpaper</div></div><div class="walls">${['', 'train', 'dusk', 'pines', 'dunes', 'sea'].map((w) => `<button data-wall="${w}" class="${S.wall === w ? 'on' : ''}" aria-label="${w || 'None'}"${w ? ` style="background-image:url(/wall/${w}.jpg)"` : ''}>${w ? '' : 'None'}</button>`).join('')}<button data-do="photo" class="${S.wall === 'own' ? 'on' : ''}"${S.ownwall ? ' style="background-image:url(/wall/own.jpg);color:#fff;text-shadow:0 1px 4px #000"' : ''}>Your photo</button></div>`)
+      + part('Safety', act('page:safety', 'Safety check', 'See what protects you and what needs attention', 'Open') + sw('guard', 'Warn about dangerous sites', num(S.threats) + ' sites reported for malware, scams or fake shops, and copies of well-known ones. Checked on this PC.') + sw('https', 'Secure connections first', 'Uses HTTPS when a site has it, and asks before opening one that does not') + sw('links', 'Clean links', 'Removes codes that track you from one site to another') + sel('finger', 'Fingerprint protection', 'Strict may make some sites ask if you are human more often', ['Off', 'Standard', 'Strict']) + sw('smartscreen', 'Microsoft Defender SmartScreen', 'A second check for harmful sites and downloads. It sends addresses you open to Microsoft.'))
+      + part('Privacy', sw('history', 'Save history', 'Kept on this PC only') + sw('forget', 'Forget sites when their tab closes', 'Clears a site\'s cookies and data, which signs you out. Your home page sites are kept, and the shield menu can keep others.' + (S.keep.length ? '<br>' + chips(S.keep, 'unkeep') : '')) + act('clear', 'Clear browsing data', 'History, cookies and saved page data', 'Clear'))
+      + part('Blocking', `<div class="set"><div><div>Filter lists</div><p>${num(S.rules)} rules. ${S.updating ? 'Updating…' : S.updated ? 'Updated ' + day(S.updated) : 'As they came with the app'}</p></div><button class="btn" data-do="update"${S.updating ? ' disabled' : ''}>Update</button></div><div class="set"><div><div>Sites with protection off</div><p>${S.off.length ? chips(S.off, 'protect') : 'None'}</p></div></div><div class="set"><div><div>Items you have hidden</div><p>${S.hide.length ? chips(S.hide, 'unhide', (x) => x.split('\t')[0] + ' ' + x.split('\t')[1].slice(0, 40)) : 'None'}</p></div></div>`)
+      + part('Backup', act('backup', 'Save a backup', 'Sites, bookmarks and blocking choices. Works with the Android app too. Not history, passwords or cookies.', 'Save') + act('bring', 'Restore a backup', 'Adds to what you already have', 'Open'))
+      + `<p class="dim small" style="margin-left:20px">Quiet Owl for Windows ${esc(S.version)}. Uses uBlock Origin filters and scripts and EasyList (GPLv3), HaGeZi threat lists (GPLv3) and Microsoft Edge WebView2.</p>`);
+  },
+  safety() {
+    let todo = 0;
+    const r = (ok, a, b, act, t) => { if (ok === false) todo++; return `<div class="set stat ${ok == null ? 'info' : ok ? 'good' : 'bad'}">${icon(ok == null ? 'lock' : ok ? 'check' : 'alert')}<div style="flex:1"><div>${a}</div><p>${b}</p></div>${act ? `<button class="btn" data-do="${act}">${t}</button>` : ''}</div>`; };
+    const on = (k, a) => r(S[k], a, S[k] ? 'On' : 'Off', S[k] ? '' : 'on:' + k, 'Turn on');
+    const a = r(!!S.engine, 'Browser engine', S.engine ? 'Version ' + esc(S.engine) + '. Microsoft updates it by itself.' : 'Could not read its version') + r(!S.old, 'Ad and danger lists', S.updating ? 'Updating…' : S.updated ? 'Updated ' + day(S.updated) : 'As they came with the app', S.old && !S.updating ? 'update' : '', 'Update');
+    const b = on('guard', 'Warnings for dangerous and fake sites') + on('https', 'Secure connections first') + on('links', 'Clean links') + r(S.finger > 0, 'Fingerprint protection', ['Off', 'Standard', 'Strict'][S.finger], S.finger ? '' : 'on:finger', 'Turn on') + r(!S.off.length, 'Sites with protection off', S.off.length ? esc(S.off.join(', ')) : 'None', S.off.length ? 'page:settings' : '', 'Review');
+    const c = r(null, 'Microsoft Defender SmartScreen', S.smartscreen ? 'On' : 'Off') + r(null, 'Forget sites when their tab closes', S.forget ? 'On' : 'Off', 'page:settings', 'Change') + r(null, 'Default browser', S.isdefault ? 'Links open in Quiet Owl' : 'Links from other apps open elsewhere', S.isdefault ? '' : 'default', 'Choose');
+    return shell(todo ? (todo === 1 ? 'One thing to improve' : todo + ' things to improve') : 'You are well protected', num(S.week) + ' ads and trackers blocked this week', `<section><h2>Up to date</h2><div class="card">${a}</div></section><section><h2>Switched on</h2><div class="card">${b}</div></section><section><h2>Extra</h2><div class="card">${c}</div></section><p class="dim small" style="margin-left:20px">No browser stops everything. Quiet Owl does not hide your IP address and cannot remove a virus that is already on your PC.</p>`);
+  },
+  support() {
+    return shell('Support us', 'Quiet Owl is free. Blocking and safety features will never be locked behind a payment. These help it get better.', `<section><div class="card"><div class="set stat info">${icon('flag')}<div style="flex:1"><div>Report an ad that got through</div><p>Tell us the site and we can write a rule for it</p></div><button class="btn" data-mail="An ad got through">Write</button></div><div class="set stat info">${icon('mail')}<div style="flex:1"><div>Suggest a feature or report a problem</div><p>${esc(S.mail)}</p></div><button class="btn" data-mail="Quiet Owl feedback">Write</button></div></div></section><section><div class="card set"><span class="tile">${icon('sudoku')}</span><div style="flex:1"><h2>Sudoku Arena</h2><p>Our own puzzle site: Sudoku, Killer, Jigsaw and more. It shows ads, which pay for extra hints and second chances.</p></div><button class="btn main" data-open="https://sudoku-arena.net/">Play</button></div></section>`);
+  }
+};
+const search = () => `<input type="search" id="q" placeholder="Search" aria-label="Search this list" value="${esc(q)}">`;
+
+function draw() {
+  document.documentElement.className = S.light ? 'light' : '';
+  const y = scrollY, typing = document.activeElement && document.activeElement.id === 'q';
+  box.innerHTML = VIEW[S.page]();
+  for (const i of box.querySelectorAll('[data-fav]')) { const p = i.parentElement; i.addEventListener('load', () => p.classList.add('has')); i.addEventListener('error', () => i.remove()); if (i.complete && i.naturalWidth) p.classList.add('has'); }
+  scrollTo(0, y);
+  if (typing) { const e = document.getElementById('q'); if (e) { e.focus(); e.setSelectionRange(q.length, q.length); } }
+}
+function form(title, fields, ok, done) {
+  const d = document.createElement('dialog');
+  d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2>${fields.map((f) => `<label>${esc(f[1])}<input type="text" name="${f[0]}" value="${esc(f[2])}" placeholder="${esc(f[3] || '')}" spellcheck="false"></label>`).join('')}<div class="act"><button class="btn" type="button">Cancel</button><button class="btn main">${esc(ok)}</button></div></form>`;
+  document.body.append(d);
+  d.querySelector('[type=button]').onclick = () => d.close();
+  d.querySelector('form').onsubmit = (e) => { e.preventDefault(); const o = {}; for (const f of fields) o[f[0]] = d.querySelector(`[name=${f[0]}]`).value.trim(); d.close(); done(o); };
+  d.onclose = () => d.remove();
+  d.showModal();
+}
+
+box.addEventListener('submit', (e) => { e.preventDefault(); const v = e.target.elements.q.value.trim(); if (v) ask({ do: 'go', url: v }); });
+box.addEventListener('input', (e) => { if (e.target.id !== 'q') return; q = e.target.value; clearTimeout(timer); timer = setTimeout(() => S.page === 'history' ? ask({ do: 'load', q }) : draw(), 150); });
+box.addEventListener('change', (e) => { const k = e.target.dataset.sel; if (k) ask({ do: 'set', key: k, value: +e.target.value }); });
+const press = (e, fresh) => {
+  const b = e.target.closest('[data-do],[data-open],[data-page],[data-set],[data-wall],[data-mail],[data-mark],[data-edit],[data-add],[data-site]');
+  if (!b) return;
+  const d = b.dataset;
+  e.preventDefault();
+  if (d.do) { const [a, x] = d.do.split(':'); if (a === 'page') ask({ do: 'go', url: 'https://quiet.owl/' + x }); else if (a === 'on') ask({ do: 'set', key: x, value: x === 'finger' ? 1 : true }); else ask({ do: d.do, url: d.url, item: d.item, q }); }
+  else if (d.open) ask({ do: 'open', url: d.open, ...(fresh ? { new: '1' } : {}) });
+  else if (d.page) ask({ do: 'go', url: 'https://quiet.owl/' + d.page });
+  else if (d.set) ask({ do: 'set', key: d.set, value: b.getAttribute('aria-checked') !== 'true' });
+  else if ('wall' in d) ask({ do: 'set', key: 'wall', value: d.wall });
+  else if (d.mail) ask({ do: 'mail', subject: d.mail });
+  else if (d.mark) { const r = S.rows.find((x) => x.url === d.mark); form('Edit bookmark', [['name', 'Name', r.title], ['address', 'Address', r.url], ['folder', 'Folder', r.folder, 'None']], 'Save', (o) => ask({ do: 'mark.save', url: r.url, ...o })); }
+  else if ('edit' in d) { editing = !editing; draw(); }
+  else if ('add' in d) form('Add a site', [['address', 'Address', '', 'example.com'], ['name', 'Name', '', 'Optional']], 'Add', (o) => ask({ do: 'site.save', ...o }));
+  else if (d.site) { const s = S.sites.find((x) => x.url === d.site); if (editing) form('Edit site', [['name', 'Name', s.title], ['address', 'Address', s.url]], 'Save', (o) => ask({ do: 'site.save', url: s.url, ...o })); else ask({ do: 'open', url: s.url, ...(fresh ? { new: '1' } : {}) }); }
+};
+box.addEventListener('click', (e) => press(e, e.ctrlKey));
+box.addEventListener('auxclick', (e) => { if (e.button === 1) press(e, true); });
+let held = null;
+box.addEventListener('dragstart', (e) => { held = editing && e.target.closest('[data-site]'); if (held) { e.dataTransfer.effectAllowed = 'move'; setTimeout(() => held && held.classList.add('held')); } else e.preventDefault(); });
+box.addEventListener('dragover', (e) => { const o = e.target.closest('[data-site]'); if (!held) return; e.preventDefault(); if (o && o !== held) { const r = o.getBoundingClientRect(); o[e.clientX < r.left + r.width / 2 ? 'before' : 'after'](held); } });
+box.addEventListener('dragend', () => { if (!held) return; held.classList.remove('held'); held = null; const urls = [...box.querySelectorAll('[data-site]')].map((x) => x.dataset.site); S.sites.sort((a, b) => urls.indexOf(a.url) - urls.indexOf(b.url)); ask({ do: 'site.order', urls }); });
+
+if (W) { W.addEventListener('message', (e) => { if (e.data && VIEW[e.data.page]) { S = e.data; draw(); } }); ask({ do: 'load' }); addEventListener('focus', () => { if (S && !document.querySelector('dialog') && !(document.activeElement && document.activeElement.matches('input'))) ask({ do: 'load', q }); }); }

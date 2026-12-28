@@ -1,0 +1,2 @@
+cd /home/claude/qw; . ./build.sh; rm -rf build/look /tmp/look; mkdir -p /tmp/look; cp -r dist build/look; $CSC $APP -define:LOOK -target:exe -out:build/look/QuietOwl.exe engine/Shim.cs engine/gen/*.cs app/*.cs || exit 1
+rm -f build/look/*.config; cd build/look; DISPLAY=:9 timeout 60 mono QuietOwl.exe --look /tmp/look 2>&1 | tail -${1:-12}; cat /tmp/look/problems.txt 2>/dev/null | head -30; ls /tmp/look

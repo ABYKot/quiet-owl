@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><title>wait</title>
+<script>window.R={};window.adblockOn=window.adblockOn===undefined?true:window.adblockOn;addEventListener('message',e=>{if(String(e.data).startsWith('embed'))R.embed=e.data})</script>
+<script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" onload="R.ads='loaded'" onerror="R.ads='BLOCKED'"></script>
+<script src="https://imasdk.googleapis.com/js/sdkloader/ima3.js" onerror="R.imaLoad='BLOCKED'"></script>
+</head><body>
+<div id="bait" class="adsbox ad-banner textads" style="height:10px">x</div><div class="promo-box">promo</div><div class="ad-slot-wrap-zz">नमस्ते</div>
+<iframe src="https://player.test/e"></iframe><div id=v><video id=vid></video></div>
+<script>
+(async()=>{
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ R.bait=getComputedStyle(document.getElementById('bait')).display;
+ R.promo=getComputedStyle(document.querySelector('.promo-box')).display;
+ R.flag=window.adblockOn; R.utf=document.querySelector('.ad-slot-wrap-zz').textContent;
+ try{const r=await fetch('https://securepubads.g.doubleclick.net/gampad/ads?x=1',{credentials:'include'});R.fetch=r.status}catch(e){R.fetch='BLOCKED'}
+ try{R.ima=await Promise.race([wait(4000).then(()=>'timeout'),new Promise((ok,no)=>{const g=google.ima;const c=new g.AdDisplayContainer(document.getElementById('v'),document.getElementById('vid'));c.initialize();const l=new g.AdsLoader(c);
+  l.addEventListener(g.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED,e=>{const m=e.getAdsManager(document.getElementById('vid'));m.addEventListener(g.AdEvent.Type.CONTENT_RESUME_REQUESTED,()=>ok('content plays'));m.addEventListener(g.AdEvent.Type.ALL_ADS_COMPLETED,()=>ok('content plays'));m.init(1,1,'normal');m.start()},false);
+  l.addEventListener(g.AdErrorEvent.Type.AD_ERROR,()=>ok('ad error'),false);const q=new g.AdsRequest();q.adTagUrl='https://x/';l.requestAds(q)})])}catch(e){R.ima='BROKEN '+e.message}
+ const w=window.open('https://popads.net/x');R.pop=w&&!w.closed?'looks open':'BLOCKED';R.native=/native code/.test(Function.prototype.toString.call(window.open));
+ try{R.echo=(await(await fetch('/echo',{method:'POST',body:'q'.repeat(300000)})).text()).length}catch(e){R.echo=''+e}
+ try{R.big=(await(await fetch('/big')).arrayBuffer()).byteLength}catch(e){R.big=''+e}
+ R.leak=typeof QBR; await wait(300);document.title='DONE';
+})();
+</script></body></html>

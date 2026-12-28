@@ -1,0 +1,1 @@
+package android.view; public final class PixelCopy { public interface OnPixelCopyFinishedListener { void onPixelCopyFinished(int r); } public static void request(Window w, android.graphics.Rect r, android.graphics.Bitmap b, OnPixelCopyFinishedListener l, android.os.Handler h) {} }

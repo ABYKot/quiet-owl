@@ -1,0 +1,1 @@
+package android.app; public final class NotificationChannel implements android.os.Parcelable { public NotificationChannel(String a, CharSequence b, int c){} public int describeContents(){return 0;} public void writeToParcel(android.os.Parcel p,int f){} public void setShowBadge(boolean b){} }

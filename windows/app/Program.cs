@@ -1,0 +1,58 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+[assembly: System.Reflection.AssemblyTitle("Quiet Owl")]
+[assembly: System.Reflection.AssemblyProduct("Quiet Owl")]
+[assembly: System.Reflection.AssemblyDescription("A quiet browser that blocks ads, trackers and scams")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyCopyright("GPL-3.0")]
+
+namespace QuietOwl {
+    static class Program {
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, ref MainForm.COPY l);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+
+        [STAThread] static void Main(string[] a) {
+            bool test = a.Contains("--selftest"), look = a.Contains("--look"); string home = AppDomain.CurrentDomain.BaseDirectory, data = Path.Combine(home, "data"), mine = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Quiet Owl");
+            if (a.Contains("--register")) { Register(Application.ExecutablePath); return; } if (a.Contains("--unregister")) { Unregister(); return; }
+            if (test) mine = Path.Combine(Path.GetTempPath(), "QuietOwlTest" + Process.GetCurrentProcess().Id); if (look) mine = a[a.Length - 1];
+            bool first; using (var one = new Mutex(true, test || look ? "QuietOwlTest" + Process.GetCurrentProcess().Id : "QuietOwlBrowser", out first)) {
+                if (!first) { Hand(a.FirstOrDefault(x => !x.StartsWith("-")) ?? ""); return; }
+                Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
+                Application.ThreadException += (s, e) => Note(mine, e.Exception); AppDomain.CurrentDomain.UnhandledException += (s, e) => Note(mine, e.ExceptionObject as Exception);
+                System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12 | (System.Net.SecurityProtocolType)12288;
+                var f = new MainForm(new Store(mine), data, look);
+                if (test) SelfTest.Run(f, a.Length > 1 ? a[a.Length - 1] : home);
+                if (look) SelfTest.Look(f, mine);
+                Application.Run(f);
+            }
+        }
+        /** Problems are written to a file on this PC and never sent anywhere. */
+        static void Note(string dir, Exception e) { try { File.AppendAllText(Path.Combine(dir, "problems.txt"), DateTime.Now + "  " + MainForm.VERSION + "\r\n" + e + "\r\n\r\n"); } catch (Exception) { } }
+        static void Hand(string u) {
+            foreach (var p in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName)) if (p.MainWindowHandle != IntPtr.Zero && p.Id != Process.GetCurrentProcess().Id) {
+                IntPtr s = Marshal.StringToHGlobalUni(u); var c = new MainForm.COPY { id = (IntPtr)0x514F, len = (u.Length + 1) * 2, data = s }; SetForegroundWindow(p.MainWindowHandle); SendMessage(p.MainWindowHandle, 0x4A, IntPtr.Zero, ref c); Marshal.FreeHGlobal(s); return;
+            }
+        }
+
+        const string ROOT = @"Software\Clients\StartMenuInternet\QuietOwl";
+        /** Lets Windows offer Quiet Owl as the default browser. For this Windows user only. */
+        public static void Register(string exe) {
+            string run = "\"" + exe + "\" \"%1\"", icon = exe + ",0"; Action<string, string, string> set = (k, n, v) => { using (var r = Registry.CurrentUser.CreateSubKey(k)) r.SetValue(n, v); };
+            set(@"Software\Classes\QuietOwlURL", "", "Quiet Owl"); set(@"Software\Classes\QuietOwlURL", "URL Protocol", ""); set(@"Software\Classes\QuietOwlURL\DefaultIcon", "", icon); set(@"Software\Classes\QuietOwlURL\shell\open\command", "", run);
+            set(ROOT, "", "Quiet Owl"); set(ROOT + @"\DefaultIcon", "", icon); set(ROOT + @"\shell\open\command", "", "\"" + exe + "\"");
+            string c = ROOT + @"\Capabilities"; set(c, "ApplicationName", "Quiet Owl"); set(c, "ApplicationIcon", icon); set(c, "ApplicationDescription", "A quiet browser that blocks ads, trackers and scams"); foreach (string s in new[] { "http", "https" }) set(c + @"\URLAssociations", s, "QuietOwlURL"); foreach (string s in new[] { ".htm", ".html" }) set(c + @"\FileAssociations", s, "QuietOwlURL");
+            set(@"Software\RegisteredApplications", "Quiet Owl", c);
+        }
+        public static void Unregister() {
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\Classes\QuietOwlURL", false); Registry.CurrentUser.DeleteSubKeyTree(ROOT, false); using (var r = Registry.CurrentUser.OpenSubKey(@"Software\RegisteredApplications", true)) if (r != null) r.DeleteValue("Quiet Owl", false);
+        }
+    }
+}

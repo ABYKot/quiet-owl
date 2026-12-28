@@ -1,0 +1,10 @@
+signing.p12
+*.p12
+*.jks
+*.keystore
+*.apk
+*.exe
+build/
+dist/
+.netlify
+__pycache__/

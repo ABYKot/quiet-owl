@@ -1,0 +1,15 @@
+! Quiet Owl additions
+||doubleclick.net^$third-party
+||taboola.com^$third-party
+||outbrain.com^$third-party
+||imasdk.googleapis.com/js/sdkloader/ima3.js$script,redirect=google-ima.js:-1
+||imasdk.googleapis.com/js/sdkloader/ima3_debug.js$script,redirect=google-ima.js:-1
+||imasdk.googleapis.com/js/sdkloader/ima3_dai.js$script,redirect=google-ima-dai.js:-1
+! Video ad lists, answered with an empty one
+/vast.php?$xhr,third-party
+/vast.xml$xhr
+/vast/*$xhr,third-party
+/vmap.xml$xhr
+/vast?$xhr,third-party
+/vast2?$xhr
+/vast3?$xhr

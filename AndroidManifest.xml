@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.quietstream" android:versionCode="10" android:versionName="5.5">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="33"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <uses-feature android:name="android.hardware.location" android:required="false"/>
+    <queries>
+        <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH"/></intent>
+        <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
+        <package android:name="com.android.chrome"/><package android:name="com.chrome.beta"/><package android:name="com.brave.browser"/><package android:name="com.brave.browser_beta"/>
+        <package android:name="com.opera.browser"/><package android:name="com.opera.browser.beta"/><package android:name="com.opera.mini.native"/><package android:name="com.opera.gx"/>
+        <package android:name="com.microsoft.emmx"/><package android:name="com.sec.android.app.sbrowser"/><package android:name="com.vivaldi.browser"/>
+    </queries>
+    <application android:name=".App" android:label="Quiet Owl" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="false" android:largeHeap="true"
+        android:usesCleartextTraffic="true" android:hardwareAccelerated="true">
+        <activity android:name=".MainActivity" android:exported="true" android:supportsPictureInPicture="true" android:resizeableActivity="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/><category android:name="android.intent.category.APP_BROWSER"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="http"/><data android:scheme="https"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.WEB_SEARCH"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+        </activity>
+        <activity android:name=".SupportActivity" android:exported="false" android:label="Support us"/>
+        <activity android:name=".ScanActivity" android:exported="false" android:label="Scan a QR code" android:screenOrientation="portrait"/>
+        <activity android:name=".SafetyActivity" android:exported="false" android:label="Safety check"/>
+        <activity android:name=".SettingsActivity" android:exported="false" android:label="Settings"/>
+        <activity android:name=".BlockerActivity" android:exported="false" android:label="Browser blocker"/>
+        <service android:name=".BlockService" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
+        </service>
+    </application>
+</manifest>
