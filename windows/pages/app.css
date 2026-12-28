@@ -51,6 +51,7 @@ input::placeholder{color:var(--dim)}
 .list .t{flex:1;min-width:0;cursor:pointer;color:inherit;text-decoration:none}.list .t div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fav{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:600;position:relative;overflow:hidden;flex:none}
 .fav img{position:absolute;inset:4px;width:20px;height:20px}.fav.has{background:var(--field)!important;color:transparent}
+button.week{width:fit-content;border-radius:12px;padding:8px 12px;margin:-8px -12px}button.week:hover{background:var(--card)}.wall button.week:hover{background:#0005}
 .week{display:flex;gap:10px;align-items:center;color:var(--dim)}.week b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .wall{--dim:#e2e0da}.wall h2,.wall .site>span,.wall .week,.wall .top .btn{color:#fff;text-shadow:0 1px 6px #000a}.wall .card,.wall .find{--dim:#b5b3ac}.light .wall .card,.light .wall .find{--dim:#5a5d61}.wall .site:hover{background:#0005}.wall .week b{color:var(--amber)}.wall .top .btn{background:#0006}
 .private .in{max-width:620px}
@@ -74,6 +75,18 @@ section{margin-bottom:28px}section>h2{font-size:14px;color:var(--ink);font-weigh
 .walls button{aspect-ratio:16/10;border-radius:10px;background:var(--field) center/cover;display:grid;place-items:center;font-size:13px;color:var(--dim)}.walls button.on{outline:3px solid var(--amber);outline-offset:2px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--field);border-radius:8px;padding:3px 4px 3px 10px;margin:6px 6px 0 0;font-size:13px;max-width:100%;overflow-wrap:anywhere}.chip button{padding:4px;color:var(--dim)}.chip svg{width:12px;height:12px}
 .stat{display:flex;align-items:center;gap:16px}.stat>svg{width:24px;height:24px}.good>svg{color:var(--ok)}.bad>svg,.bad p{color:var(--warn)}.info>svg{color:var(--dim)}
+
+/* focus, report, updates */
+.timer{display:grid;justify-items:center;gap:16px;padding:36px 24px;text-align:center}.timer>svg{width:88px;height:88px;color:var(--ink)}
+.count{font-size:72px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.mins{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.upd .mins{justify-content:flex-start;margin-top:16px}
+.upd{padding:20px}.upd ul{margin:0;padding-left:20px;display:grid;gap:6px}.upd h2+ul{margin:12px 0}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.num{padding:18px 20px;display:grid;gap:2px}.num b{font-size:26px;font-weight:600;line-height:1.2}.num span{color:var(--dim);font-size:13.5px}
+.chart{padding:20px}.bars{display:grid;grid-template-columns:repeat(7,1fr);height:220px;margin-top:16px}
+.col{display:grid;grid-template-rows:20px 1fr 28px;justify-items:center;position:relative;border-radius:8px}.col:hover{background:var(--hover)}
+.col em{font-style:normal;font-size:12.5px;color:var(--text)}.col i{align-self:end;width:24px;max-width:70%;background:var(--ink);border-radius:4px 4px 0 0}.col span{font-size:13px;color:var(--dim);align-self:end;border-top:1px solid var(--line);width:100%;text-align:center;padding-top:6px}
+.col:hover::after{content:attr(data-tip);position:absolute;top:-8px;left:50%;transform:translate(-50%,-100%);background:var(--text);color:var(--bg);font-size:13px;padding:5px 10px;border-radius:8px;white-space:nowrap;z-index:2;pointer-events:none}
+details{margin-top:16px;color:var(--dim)}summary{cursor:pointer;font-size:13.5px}table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;color:var(--text)}th{color:var(--dim);font-weight:500}th,td{text-align:right;padding:7px 4px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}
 dialog{border:0;border-radius:18px;background:var(--card);color:var(--text);padding:24px;width:min(420px,92vw)}dialog::backdrop{background:#0009}
 dialog form{display:grid;gap:14px}dialog label{display:grid;gap:6px;font-size:14px;color:var(--dim)}dialog label input{color:var(--text)}dialog .act{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
 @media(max-width:760px){.shell{grid-template-columns:1fr;gap:20px;padding:20px 16px 60px}nav{position:static;grid-auto-flow:column;overflow-x:auto}nav .name{display:none}nav button{white-space:nowrap}}

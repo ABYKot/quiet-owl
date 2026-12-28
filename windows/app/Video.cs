@@ -35,11 +35,11 @@ namespace QuietOwl {
     sealed class VideoStrip : Panel {
         public readonly VideoState V; readonly Flat play, speed; readonly Label time; readonly Seek seek; readonly bool over;
         public Action Hide_, Sleep;
-        sealed class Seek : Control {
-            public double At; public bool Down; public Action<double> Done; public Color Track;
+        internal sealed class Seek : Control {
+            public double At; public bool Down; public Action<double> Done, Moving = x => { }; public Color Track;
             public Seek() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true); Cursor = Cursors.Hand; AccessibleName = "Position in the video"; }
             void Set(int x) { At = Math.Max(0, Math.Min(1, (x - Ui.Dp(8)) / (double)Math.Max(1, Width - Ui.Dp(16)))); Invalidate(); }
-            protected override void OnMouseDown(MouseEventArgs e) { Down = true; Set(e.X); } protected override void OnMouseMove(MouseEventArgs e) { if (Down) Set(e.X); } protected override void OnMouseUp(MouseEventArgs e) { if (Down) { Down = false; Set(e.X); Done(At); } }
+            protected override void OnMouseDown(MouseEventArgs e) { Down = true; Set(e.X); } protected override void OnMouseMove(MouseEventArgs e) { if (Down) { Set(e.X); Moving(At); } } protected override void OnMouseUp(MouseEventArgs e) { if (Down) { Down = false; Set(e.X); Done(At); } }
             protected override void OnPaint(PaintEventArgs e) { var g = e.Graphics; g.Clear(BackColor); g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; int x = Ui.Dp(8), w = Width - 2 * x, y = Height / 2, h = Ui.Dp(4); Ui.Fill(g, Track, new RectangleF(x, y - h / 2f, w, h), h / 2f); Ui.Fill(g, Ui.ACCENT, new RectangleF(x, y - h / 2f, (float)(w * At), h), h / 2f); int d = Ui.Dp(12); Ui.Fill(g, Ui.ACCENT, new RectangleF((float)(x + w * At) - d / 2f, y - d / 2f, d, d), d / 2f); }
         }
         public VideoStrip(VideoState v, bool full) {
@@ -104,10 +104,12 @@ namespace QuietOwl {
 
     /** One sentence at the bottom of the window, with at most one thing to do about it. */
     sealed class Notice : Panel {
-        readonly Label text = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, UseMnemonic = false }; Flat act; readonly Flat x; readonly Timer t = new Timer { Interval = 7000 }; Action todo;
-        public Notice() { Height = Ui.Dp(46); Visible = false; Controls.Add(text); act = new Flat(null, "Open", null, () => { var a = todo; Visible = false; if (a != null) a(); }); Controls.Add(act); x = new Flat("close", null, "Dismiss", () => Visible = false) { IconSize = 16 }; Controls.Add(x); t.Tick += (s, e) => { if (!Bounds.Contains(Parent.PointToClient(MousePosition))) { Visible = false; t.Stop(); } }; }
-        public void Tell(string s, string label, Action a) { BackColor = Ui.CARD; text.Font = Ui.Font(14, false); text.ForeColor = Ui.TEXT; act.Ink = Ui.INK; text.Text = s; todo = a; act.Visible = label != null; act.Label = label ?? ""; Visible = true; PerformLayout(); act.Invalidate(); t.Stop(); t.Start(); }
-        protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); if (x == null) return; int h = Ui.Dp(32), y = (Height - h) / 2; x.SetBounds(Width - Ui.Dp(8) - h, y, h, h); int w = act.Label == "" ? 0 : act.Fit(); act.SetBounds(x.Left - Ui.Dp(8) - w, y, w, h); text.SetBounds(Ui.Dp(18), 1, Math.Max(10, act.Left - Ui.Dp(26)), Height - 1); }
+        readonly Label text = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, UseMnemonic = false }; Flat act, act2; readonly Flat x; readonly Timer t = new Timer { Interval = 7000 }; Action todo, todo2;
+        public Notice() { Height = Ui.Dp(46); Visible = false; Controls.Add(text); act = new Flat(null, "Open", null, () => { var a = todo; Visible = false; if (a != null) a(); }); Controls.Add(act); act2 = new Flat(null, "", null, () => { var a = todo2; Visible = false; if (a != null) a(); }) { Visible = false }; Controls.Add(act2); x = new Flat("close", null, "Dismiss", () => Visible = false) { IconSize = 16 }; Controls.Add(x); t.Tick += (s, e) => { if (!Bounds.Contains(Parent.PointToClient(MousePosition))) { Visible = false; t.Stop(); } }; }
+        /** A question that stays until it is answered or something newer is said. */
+        public void Ask(string s, string label, Action a, string label2, Action b) { Tell(s, label, a); t.Stop(); act.Main = true; act2.Ink = Ui.INK; act2.Label = label2; act2.Visible = true; todo2 = b; PerformLayout(); act.Invalidate(); act2.Invalidate(); }
+        public void Tell(string s, string label, Action a) { act.Main = false; act2.Visible = false; act2.Label = ""; BackColor = Ui.CARD; text.Font = Ui.Font(14, false); text.ForeColor = Ui.TEXT; act.Ink = Ui.INK; text.Text = s; todo = a; act.Visible = label != null; act.Label = label ?? ""; Visible = true; PerformLayout(); act.Invalidate(); t.Stop(); t.Start(); }
+        protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); if (x == null) return; int h = Ui.Dp(32), y = (Height - h) / 2; x.SetBounds(Width - Ui.Dp(8) - h, y, h, h); int w = act.Label == "" ? 0 : act.Fit(); act.SetBounds(x.Left - Ui.Dp(8) - w, y, w, h); int w2 = act2 == null || act2.Label == "" ? 0 : act2.Fit(); if (act2 != null) act2.SetBounds(act.Left - Ui.Dp(8) - w2, y, w2, h); text.SetBounds(Ui.Dp(18), 1, Math.Max(10, act.Left - w2 - Ui.Dp(34)), Height - 1); }
         protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); using (var b = new SolidBrush(Ui.LINE)) e.Graphics.FillRectangle(b, 0, 0, Width, 1); }
     }
 }

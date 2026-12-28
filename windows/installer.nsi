@@ -9,11 +9,11 @@ InstallDirRegKey HKCU "Software\Quiet Owl" "Folder"
 SetCompressor /SOLID lzma
 ManifestDPIAware true
 !define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\Quiet Owl"
-VIProductVersion 1.2.0.0
+VIProductVersion 1.3.0.0
 VIAddVersionKey ProductName "Quiet Owl"
 VIAddVersionKey FileDescription "Quiet Owl setup"
-VIAddVersionKey FileVersion "1.2"
-VIAddVersionKey ProductVersion "1.2"
+VIAddVersionKey FileVersion "1.3"
+VIAddVersionKey ProductVersion "1.3"
 VIAddVersionKey LegalCopyright "GPL-3.0"
 !define MUI_ICON app/owl.ico
 !define MUI_UNICON app/owl.ico
@@ -32,10 +32,18 @@ VIAddVersionKey LegalCopyright "GPL-3.0"
 
 !macro Closed UN
 Function ${UN}Closed
+  StrCpy $9 0
   again:
   System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "QuietOwlBrowser") p .r0'
   StrCmp $0 0 ok
   System::Call 'kernel32::CloseHandle(p r0)'
+  ; started by Quiet Owl itself: it is on its way out, so give it up to 30 seconds
+  StrCmp $8 1 0 ask
+  IntCmp $9 120 ask 0 ask
+  IntOp $9 $9 + 1
+  Sleep 250
+  Goto again
+  ask:
   MessageBox MB_RETRYCANCEL "Quiet Owl is open. Close it, then choose Retry." /SD IDCANCEL IDRETRY again
   Abort
   ok:
@@ -45,6 +53,12 @@ FunctionEnd
 !insertmacro Closed "un."
 
 Function .onInit
+  StrCpy $8 0
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  IfErrors +2 0
+  StrCpy $8 1
   ReadRegDWORD $0 HKLM "SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" "Release"
   IntCmp $0 461808 fine 0 fine
   MessageBox MB_OK "Quiet Owl needs Windows 10 (2018 or later) or Windows 11."
@@ -59,13 +73,15 @@ Section
   IfFileExists "$INSTDIR\QuietOwl.exe" 0 +2
   RMDir /r "$INSTDIR\data"
   File /r "dist\*.*"
+  ; an update leaves shortcuts as the person has them
+  StrCmp $8 1 +3 0
   CreateShortcut "$SMPROGRAMS\Quiet Owl.lnk" "$INSTDIR\QuietOwl.exe"
   CreateShortcut "$DESKTOP\Quiet Owl.lnk" "$INSTDIR\QuietOwl.exe"
   ExecWait '"$INSTDIR\QuietOwl.exe" --register'
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Quiet Owl" "Folder" "$INSTDIR"
   WriteRegStr HKCU "${UN}" "DisplayName" "Quiet Owl"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.2"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.3"
   WriteRegStr HKCU "${UN}" "Publisher" "AYK Dev Arena"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\QuietOwl.exe"
   WriteRegStr HKCU "${UN}" "InstallLocation" "$INSTDIR"
@@ -75,6 +91,11 @@ Section
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKCU "${UN}" "EstimatedSize" "$0"
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/REOPEN" $1
+  IfErrors +2 0
+  Exec '"$INSTDIR\QuietOwl.exe"'
 SectionEnd
 
 Section Uninstall

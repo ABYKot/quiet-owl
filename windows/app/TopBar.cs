@@ -11,7 +11,7 @@ namespace QuietOwl {
         public interface IHost {
             IList<Tab> Tabs { get; } Tab Current { get; } bool Maximized { get; } bool Active { get; }
             void Pick(Tab t); void Close(Tab t); void NewTab(bool priv); void Moved(Tab t, int to); void TabMenu(Tab t, Point at);
-            void Do(string what); void Go(string typed); void Typing(string s); void Key(Keys k); bool Marked { get; }
+            void Do(string what); void Go(string typed); void Typing(string s); void Key(Keys k); bool Marked { get; } bool Floating { get; } bool VideoHere { get; } string FocusLeft { get; } bool InSplit(Tab t);
         }
         public const float TABS = 42, BAR = 48;
         readonly IHost host;
@@ -47,14 +47,15 @@ namespace QuietOwl {
         int TabW { get { int n = Math.Max(1, host.Tabs.Count), room = Width - CapW * 3 - Ui.Dp(8 + 40 + 40); return Math.Max(Ui.Dp(44), Math.Min(Ui.Dp(224), room / n)); } }
         Rectangle TabR(int i) { return new Rectangle(Ui.Dp(8) + i * TabW, Ui.Dp(6), TabW - Ui.Dp(4), Ui.Dp(TABS - 6)); }
         Rectangle Plus { get { int n = host.Tabs.Count; return new Rectangle(Ui.Dp(8) + n * TabW + Ui.Dp(2), Ui.Dp(8), Ui.Dp(30), Ui.Dp(30)); } }
-        static readonly string[] LEFT = { "back", "forward", "reload", "home" }, RIGHT = { "later", "download", "more" };
+        static readonly string[] LEFT = { "back", "forward", "reload", "home" }, ALWAYS = { "float", "later", "download", "more" }, TIMED = { "timer", "float", "later", "download", "more" };
+        string[] RIGHT { get { return host.FocusLeft == "" ? ALWAYS : TIMED; } }
         Rectangle Btn(string n) {
             int s = Ui.Dp(36), y = Ui.Dp(TABS) + (Ui.Dp(BAR) - s) / 2, i = Array.IndexOf(LEFT, n);
             if (i >= 0) return new Rectangle(Ui.Dp(8) + i * (s + Ui.Dp(2)), y, s, s);
-            i = Array.IndexOf(RIGHT, n);
-            return new Rectangle(Width - Ui.Dp(8) - (RIGHT.Length - i) * (s + Ui.Dp(2)), y, s, s);
+            i = Array.IndexOf(ALWAYS, n); int x = Width - Ui.Dp(8) - (ALWAYS.Length - Math.Max(0, i)) * (s + Ui.Dp(2));
+            return i < 0 ? new Rectangle(x - Ui.Dp(84), y, Ui.Dp(82), s) : new Rectangle(x, y, s, s);
         }
-        public Rectangle Pill { get { int l = Btn("home").Right + Ui.Dp(8), r = Btn("later").Left - Ui.Dp(8), h = Ui.Dp(36); return new Rectangle(l, Ui.Dp(TABS) + (Ui.Dp(BAR) - h) / 2, Math.Max(Ui.Dp(80), r - l), h); } }
+        public Rectangle Pill { get { int l = Btn("home").Right + Ui.Dp(8), r = Btn(RIGHT[0]).Left - Ui.Dp(8), h = Ui.Dp(36); return new Rectangle(l, Ui.Dp(TABS) + (Ui.Dp(BAR) - h) / 2, Math.Max(Ui.Dp(80), r - l), h); } }
         bool Inside { get { Tab t = host.Current; return t != null && !t.Own; } }
         Rectangle Shield { get { var p = Pill; return new Rectangle(p.X + Ui.Dp(3), p.Y + Ui.Dp(3), Ui.Dp(56), p.Height - Ui.Dp(6)); } }
         Rectangle Star { get { var p = Pill; return new Rectangle(p.Right - Ui.Dp(34), p.Y + Ui.Dp(3), Ui.Dp(30), p.Height - Ui.Dp(6)); } }
@@ -99,6 +100,9 @@ namespace QuietOwl {
             Button(g, "forward", Btn("forward"), "forward", 20, t != null && t.CanForward ? Ui.TEXT : Ui.LINE);
             Button(g, "reload", Btn("reload"), t != null && t.Loading ? "close" : "reload", 20, Ui.TEXT);
             Button(g, "home", Btn("home"), "home", 20, Ui.TEXT);
+            Button(g, "float", Btn("float"), "float", 20, host.Floating || host.VideoHere ? Ui.INK : Ui.TEXT);
+            if (host.FocusLeft != wasLeft) { bool moved = (wasLeft == "") != (host.FocusLeft == ""); wasLeft = host.FocusLeft; if (moved) BeginInvoke((Action)(() => { Place(); Invalidate(); })); }
+            if (host.FocusLeft != "") { var f = Btn("timer"); Ui.Fill(g, over == "timer" ? Ui.HOVER : Ui.FIELD, f, f.Height / 2f); Ui.Icon(g, "timer", new RectangleF(f.X + Ui.Dp(6), f.Y, Ui.Dp(22), f.Height), 18 * Ui.S, Ui.INK); Ui.Text(g, host.FocusLeft, Ui.Font(13, true), Ui.INK, new Rectangle(f.X + Ui.Dp(29), f.Y, f.Width - Ui.Dp(31), f.Height), TextFormatFlags.Left | TextFormatFlags.NoPadding); }
             Button(g, "later", Btn("later"), "later", 20, Ui.TEXT); Button(g, "download", Btn("download"), "download", 20, Ui.TEXT); Button(g, "more", Btn("more"), "more", 20, Ui.TEXT);
             var p = Pill; Ui.Fill(g, Ui.FIELD, p, Ui.Dp(18));
             if (Box.Focused || t != null && t.Priv) using (var pen = new Pen(Box.Focused ? Ui.ACCENT : Ui.INK, Ui.Dp(2))) using (var path = Ui.Round(new RectangleF(p.X + 1, p.Y + 1, p.Width - 2, p.Height - 2), Ui.Dp(17))) g.DrawPath(pen, path);
@@ -113,6 +117,7 @@ namespace QuietOwl {
             if (t != null && t.Loading && !t.Own) { int w = Width / 4, x = (int)((Width + w) * Spin) - w; using (var b = new SolidBrush(Ui.ACCENT)) g.FillRectangle(b, x, Height - Ui.Dp(2), w, Ui.Dp(2)); }
             else using (var b = new SolidBrush(Ui.LINE)) g.FillRectangle(b, 0, Height - 1, Width, 1);
         }
+        string wasLeft = "";
         void Button(Graphics g, string id, Rectangle r, string icon, float size, Color c) { if (over == id && c != Ui.LINE) Ui.Fill(g, Ui.HOVER, r, r.Height / 2f); Ui.Icon(g, icon, r, size * Ui.S, c); }
         void Caption(Graphics g, int i) {
             var r = Cap(i); bool o = over == "cap" + i; Color c = host.Active ? Ui.TEXT : Ui.MUTED;
@@ -132,6 +137,7 @@ namespace QuietOwl {
             if (dragging && t == drag) r.X = Math.Max(Ui.Dp(8), PointToClient(MousePosition).X - dragX);
             if (cur) { using (var b = new SolidBrush(Ui.CARD)) using (var p = new GraphicsPath()) { float d = Ui.Dp(20); p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddLine(r.Right, r.Bottom, r.X, r.Bottom); g.FillPath(b, p); } }
             else if (over == "tab" + i || over == "x" + i) Ui.Fill(g, Ui.HOVER, new RectangleF(r.X, r.Y, r.Width, r.Height - Ui.Dp(5)), Ui.Dp(10));
+            if (host.InSplit(t)) using (var b = new SolidBrush(Ui.ACCENT)) g.FillRectangle(b, r.X + Ui.Dp(12), r.Y, r.Width - Ui.Dp(24), Ui.Dp(2));
             int y = r.Y, h = cur ? r.Height : r.Height - Ui.Dp(4), s = Ui.Dp(16); bool tiny = r.Width < Ui.Dp(70);
             var ic = new Rectangle(tiny ? r.X + (r.Width - s) / 2 : r.X + Ui.Dp(12), y + (h - s) / 2, s, s);
             var cl = CloseR(r, i);
@@ -155,12 +161,13 @@ namespace QuietOwl {
             if (o != over) { over = o; Invalidate(); Hint(o); Cursor = o == "pill" ? Cursors.IBeam : Cursors.Default; }
         }
         void Hint(string o) {
-            string s = o.StartsWith("tab") ? host.Tabs[int.Parse(o.Substring(3))].Name : o == "back" ? "Back (Alt+Left)" : o == "forward" ? "Forward (Alt+Right)" : o == "reload" ? "Reload (Ctrl+R)" : o == "home" ? "Home (Alt+Home)" : o == "later" ? "Watch later" : o == "download" ? "Downloads (Ctrl+J)" : o == "more" ? "Menu" : o == "plus" ? "New tab (Ctrl+T)" : o == "shield" ? "Protection on this site" : o == "star" ? "Bookmark this page (Ctrl+D)" : "";
+            string s = o.StartsWith("tab") ? host.Tabs[int.Parse(o.Substring(3))].Name : o == "back" ? "Back (Alt+Left)" : o == "forward" ? "Forward (Alt+Right)" : o == "reload" ? "Reload (Ctrl+R)" : o == "home" ? "Home (Alt+Home)" : o == "float" ? (host.Floating ? "Bring the floating window back (Ctrl+Shift+F)" : "Float this video or site over other apps (Ctrl+Shift+F)") : o == "timer" ? "Focus timer" : o == "later" ? "Watch later" : o == "download" ? "Downloads (Ctrl+J)" : o == "more" ? "Menu" : o == "plus" ? "New tab (Ctrl+T)" : o == "shield" ? "Protection on this site" : o == "star" ? "Bookmark this page (Ctrl+D)" : "";
             if (s != tipFor) { tipFor = s; tip.SetToolTip(this, s); }
         }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (over != "" && !dragging) { over = ""; Invalidate(); } }
+        bool again;      // this press closed the menu its own button opened
         protected override void OnMouseDown(MouseEventArgs e) {
-            base.OnMouseDown(e); string h = Hit(e.Location); pressed = h;
+            base.OnMouseDown(e); string h = Hit(e.Location); pressed = h; again = MenuLook.JustClosed(h);
             if (h.StartsWith("tab") && e.Button == MouseButtons.Left) { drag = host.Tabs[int.Parse(h.Substring(3))]; dragX = e.X - TabR(host.Tabs.IndexOf(drag)).X; host.Pick(drag); }
             else if (h == "pill") { Box.Visible = true; Box.Focus(); }
         }
@@ -169,7 +176,7 @@ namespace QuietOwl {
             string h = Hit(e.Location); if (h != pressed) return;
             int n; Tab t = (h.StartsWith("tab") || h.StartsWith("x")) && int.TryParse(h.Substring(h[0] == 'x' ? 1 : 3), out n) && n < host.Tabs.Count ? host.Tabs[n] : null;
             if (t != null) { if (e.Button == MouseButtons.Middle || h[0] == 'x' && e.Button == MouseButtons.Left) host.Close(t); else if (e.Button == MouseButtons.Right) host.TabMenu(t, PointToScreen(e.Location)); return; }
-            if (e.Button != MouseButtons.Left) return;
+            if (e.Button != MouseButtons.Left || again) return;
             if (h == "plus") host.NewTab(false); else if (h != "" && h != "pill" && h != "bar") host.Do(h);
         }
         const int WM_NCHITTEST = 0x84;

@@ -16,7 +16,7 @@ using QuietOwl.Core;
 namespace QuietOwl {
     /** The browser window. */
     sealed partial class MainForm : Form, TopBar.IHost {
-        public const string VERSION = "1.2";
+        public const string VERSION = "1.3";
         public readonly Store store; public readonly Guard guard; readonly string data;
         readonly TopBar top; VideoStrip strip; OverVideo overlay; readonly VideoState video = new VideoState(); readonly Notice notice = new Notice(); readonly Suggest suggest = new Suggest(); readonly Panel blank = new Panel();
         readonly List<Tab> tabs = new List<Tab>(); readonly List<string> closed = new List<string>(); Tab cur; CoreWebView2Environment env; string script; Task ready;
@@ -36,7 +36,7 @@ namespace QuietOwl {
             blank.BackColor = Ui.CARD;
             suggest.Open = u => { Go(u); };
             video.Refused = () => Tell("This player refuses skipping", null, null);
-            MakeStrip();
+            MakeStrip(); MakeMarks(); MakeSplit(); upd = new Updater(s);
             tick.Tick += (x, e) => Tick(); tick.Start();
             Application.ApplicationExit += (x, e) => store.Flush();
         }
@@ -62,13 +62,13 @@ namespace QuietOwl {
             if (guard.Engine == null) { MessageBox.Show(this, "The filter lists could not be loaded.\n\n" + guard.Problem + "\n\nInstall Quiet Owl again to repair it.", "Quiet Owl"); Close(); return; }
             script = guard.Script();
             var urls = open.Select(Typed).Where(x => x != null).ToList();
-            var old = store.On("restore", true) ? store.List("tabs") : new List<string>();
+            bool again = store.On("reopen", false); store.Set("reopen", null); var old = store.On("restore", true) || again ? store.List("tabs") : new List<string>();
             foreach (string s in old) { string[] p = s.Split(new[] { '\t' }, 2); if (p[0].StartsWith("http")) tabs.Add(new Tab { Url = p[0], Title = p.Length > 1 ? p[1] : "", Top = Hosts.of(p[0]) }); }
             foreach (string u in urls) tabs.Add(new Tab { Url = u, Top = Hosts.of(u) });
             if (tabs.Count == 0) tabs.Add(new Tab());
             Pick(urls.Count > 0 ? tabs.Last() : tabs[Math.Min(tabs.Count - 1, Math.Max(0, store.Int("tab", 0)))]);
             var up = guard.Update(false);
-            Started();
+            UpdateLoop(); Started();
         }
         internal Action Started = () => { };
         void NoEngine(Exception x) {
@@ -104,7 +104,7 @@ namespace QuietOwl {
             c.SourceChanged += (x, e) => Source(t);
             c.HistoryChanged += (x, e) => { if (t == cur) top.Invalidate(); };
             c.DocumentTitleChanged += (x, e) => { t.Title = c.DocumentTitle ?? ""; if (!t.Priv && !t.Own && t.WarnUrl == null) store.Visit(c.Source, t.Title); Titles(); };
-            c.FaviconChanged += async (x, e) => { try { using (var f = await c.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png)) { if (f == null || f.Length == 0) { t.Icon = null; } else { byte[] b = Engine.bytes(f); t.Icon = Image.FromStream(new MemoryStream(b)); if (!t.Priv && !t.Own && store.On("history", true)) File.WriteAllBytes(IconFile(t.Top), b); } } } catch (Exception) { t.Icon = null; } top.Invalidate(); };
+            c.FaviconChanged += async (x, e) => { try { using (var f = await c.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png)) { if (f == null || f.Length == 0) { t.Icon = null; } else { byte[] b = Engine.bytes(f); t.Icon = Image.FromStream(new MemoryStream(b)); if (!t.Priv && !t.Own && store.On("history", true)) { File.WriteAllBytes(IconFile(t.Top), b); marks.Fresh(t.Top); } } } } catch (Exception) { t.Icon = null; } top.Invalidate(); };
             c.IsDocumentPlayingAudioChanged += (x, e) => { t.Loud = c.IsDocumentPlayingAudio; top.Invalidate(); };
             c.WebMessageReceived += (x, e) => { string json = e.WebMessageAsJson; if (t.Own && e.Source.StartsWith(Tab.OWN)) { PageAsks(t, json); return; } Heard(t, json, m => c.PostWebMessageAsJson(m)); };
             c.FrameCreated += (x, e) => Frame_(t, e.Frame);
@@ -112,12 +112,12 @@ namespace QuietOwl {
             c.DownloadStarting += (x, e) => Download(t, e);
             c.ServerCertificateErrorDetected += (x, e) => { e.Action = CoreWebView2ServerCertificateErrorAction.Cancel; };
             c.LaunchingExternalUriScheme += (x, e) => External(e);
-            c.ContainsFullScreenElementChanged += (x, e) => { if (t == cur) Full(c.ContainsFullScreenElement); };
+            c.ContainsFullScreenElementChanged += (x, e) => { if (IsFloat(t)) flo.PageFull(c.ContainsFullScreenElement); else if (t == cur) Full(c.ContainsFullScreenElement); else if (InSplit(t) && Paired && c.ContainsFullScreenElement) { pickedAt = 0; Side(t); Full(true); } };
             c.WindowCloseRequested += (x, e) => Later(() => Close(t));
             c.ContextMenuRequested += (x, e) => RightClick(t, e);
             c.ProcessFailed += (x, e) => { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) Tell("The page stopped working", "Reload", () => { if (t.Core != null) t.Core.Reload(); }); };
-            w.KeyDown += (x, e) => { if (Shortcut(e.KeyData)) e.Handled = true; };
-            w.GotFocus += (x, e) => HideSuggest();
+            w.KeyDown += (x, e) => { if (IsFloat(t) ? flo.Key(e.KeyData) : Shortcut(e.KeyData)) e.Handled = true; };
+            w.GotFocus += (x, e) => { HideSuggest(); MenuLook.CloseOpen(); Side(t); };
             return w;
         }
         Rules RulesFor(Tab t) { return new Rules((u, h) => guard.Config(u, h, t.Top), (h, k) => guard.Engine.cssForTokens(h.ToLowerInvariant(), new QuietOwl.Core.J.JList<string>(k.Split(' ')))); }
@@ -125,7 +125,7 @@ namespace QuietOwl {
             try {
                 f.AddHostObjectToScript(guard.Obj, RulesFor(t), new[] { "*" });
                 Action<string> post = m => { try { if (f.IsDestroyed() == 0) f.PostWebMessageAsJson(m); } catch (Exception) { /* the frame has gone */ } };
-                t.Posts.Add(post); f.Destroyed += (x, e) => t.Posts.Remove(post);
+                t.Posts.Add(post); t.Frames.Add(f); f.Destroyed += (x, e) => { t.Posts.Remove(post); t.Frames.Remove(f); };
                 f.WebMessageReceived += (x, e) => Heard(t, e.WebMessageAsJson, post);
                 f.FrameCreated += (x, e) => Frame_(t, e.Frame);
             } catch (Exception) { /* an older engine without this: rules then arrive by message */ }
@@ -138,7 +138,7 @@ namespace QuietOwl {
         public IList<Tab> Tabs { get { return tabs; } } public Tab Current { get { return cur; } } public bool Maximized { get { return WindowState == FormWindowState.Maximized; } } public bool Active { get { return active; } }
         public bool Marked { get { return cur != null && !cur.Own && store.Mark(cur.Url) != null; } }
         public async void Pick(Tab t) {
-            if (t == null) return;
+            if (t == null) return; if (IsFloat(t)) { Dock(true); return; } pickedAt = Environment.TickCount;
             if (t != cur) { video.Reset(); if (full) Full(false); }
             Tab old = cur; cur = t; HideSuggest();
             top.Place(); top.Address(); Titles();
@@ -149,11 +149,11 @@ namespace QuietOwl {
                 Load(t, u);
             }
             if (cur != t || t.Web == null) return;
-            Arrange(); t.Web.Visible = true; t.Web.BringToFront(); notice.BringToFront();
-            foreach (Tab o in tabs) if (o != t && o.Web != null) o.Web.Visible = false;
+            Arrange(); t.Web.Visible = true; t.Web.BringToFront(); notice.BringToFront(); ShowPartner(); blank.Invalidate();
+            foreach (Tab o in tabs) if (o != t && o != Partner && !IsFloat(o) && o.Web != null) o.Web.Visible = false;
             if (!top.Box.Focused && !t.Own) t.Web.Focus();
             else if (t.Url == Tab.OWN + "home" && t.WarnUrl == null) { top.Box.Visible = true; top.Box.Focus(); }
-            foreach (Tab o in tabs) if (o.Core != null) try { o.Core.MemoryUsageTargetLevel = o == t || o.Loud ? CoreWebView2MemoryUsageTargetLevel.Normal : CoreWebView2MemoryUsageTargetLevel.Low; } catch (Exception) { }
+            foreach (Tab o in tabs) if (o.Core != null) try { o.Core.MemoryUsageTargetLevel = o == t || o == Partner || IsFloat(o) || o.Loud ? CoreWebView2MemoryUsageTargetLevel.Normal : CoreWebView2MemoryUsageTargetLevel.Low; } catch (Exception) { }
             Remember();
         }
         public void NewTab(bool priv) { var t = new Tab { Priv = priv }; tabs.Insert(cur == null ? tabs.Count : tabs.Count, t); Pick(t); }
@@ -162,10 +162,11 @@ namespace QuietOwl {
         async void Quietly(Tab t) { string u = t.Url; try { if (await Make(t) != null) Load(t, u); } catch (Exception) { t.Web = null; } }
         public async void Close(Tab t) {
             int i = tabs.IndexOf(t); if (i < 0) return;
-            t.Closed = true; tabs.Remove(t);
+            if (IsFloat(t)) { var f = flo; flo = null; sleepFloat = false; f.Dispose(); } if (InSplit(t)) { Tab p = t == sa ? sb : sa; bool both = Paired; sa = sb = null; if (both && t == cur) { cur = p; i = tabs.IndexOf(p); } }
+            bool front = t == cur || i != tabs.IndexOf(t); t.Closed = true; tabs.Remove(t);
             if (!t.Priv && !t.Own) { closed.Add(t.Url); if (closed.Count > 20) closed.RemoveAt(0); }
             if (tabs.Count == 0) { Close(); return; }
-            if (t == cur) { cur = null; Pick(tabs[Math.Min(i, tabs.Count - 1)]); } else top.Invalidate();
+            if (front) { Tab next = cur != t && tabs.Contains(cur) ? cur : tabs.Skip(Math.Min(i, tabs.Count - 1)).Concat(Enumerable.Reverse(tabs)).FirstOrDefault(x => !IsFloat(x)); if (next == null) tabs.Add(next = new Tab()); cur = null; Pick(next); } else { Arrange(); top.Invalidate(); }
             Remember();
             if (t.Core != null && !t.Priv && store.On("forget", false)) try { await Forget(t); } catch (Exception) { /* the page is going away */ }
             if (t.Web != null) { Controls.Remove(t.Web); t.Web.Dispose(); }
@@ -185,13 +186,14 @@ namespace QuietOwl {
         public void Moved(Tab t, int to) { tabs.Remove(t); tabs.Insert(Math.Max(0, Math.Min(tabs.Count, to)), t); Remember(); }
         void Remember() {
             var l = tabs.Where(x => !x.Priv && x.Url.StartsWith("http") && !x.Own).ToList();
-            store.SetList("tabs", store.On("restore", true) ? l.Select(x => x.Url + "\t" + x.Title.Replace('\t', ' ')) : new string[0]); store.Set("tab", Math.Max(0, l.IndexOf(cur)));
+            store.SetList("tabs", store.On("restore", true) || store.On("reopen", false) ? l.Select(x => x.Url + "\t" + x.Title.Replace('\t', ' ')) : new string[0]); store.Set("tab", Math.Max(0, l.IndexOf(cur)));
         }
         public void TabMenu(Tab t, Point at) {
             var m = MenuLook.New();
             MenuLook.Add(m.Items, "plus", "New tab", "Ctrl+T", () => NewTab(false));
             MenuLook.Add(m.Items, "reload", "Reload", "Ctrl+R", () => { if (t.Core != null) t.Core.Reload(); });
             if (!t.Own) MenuLook.Add(m.Items, "copy", "Duplicate", null, () => Open(t.Url, t.Priv, true));
+            if (InSplit(t)) MenuLook.Add(m.Items, "split", "End split view", "Ctrl+Shift+D", () => { if (!Paired) Pick(t); Unsplit(); }); else if (t != cur) MenuLook.Add(m.Items, "split", "Show beside this page", null, () => SplitWith(t));
             if (t.Core != null) MenuLook.Add(m.Items, null, t.Core.IsMuted ? "Unmute tab" : "Mute tab", null, () => t.Core.IsMuted = !t.Core.IsMuted);
             m.Items.Add(new ToolStripSeparator());
             MenuLook.Add(m.Items, "close", "Close tab", "Ctrl+W", () => Close(t));
@@ -241,7 +243,7 @@ namespace QuietOwl {
                 case "cap0": WindowState = FormWindowState.Minimized; break; case "cap2": Close(); break;
                 case "back": if (c != null && c.CanGoBack) c.GoBack(); break; case "forward": if (c != null && c.CanGoForward) c.GoForward(); break;
                 case "reload": if (c == null) break; if (t.Loading) c.Stop(); else if (t.WarnUrl != null) Load(t, t.WarnUrl); else c.Reload(); break;
-                case "home": Page("home", false); break; case "later": Page("later", true); break;
+                case "home": Page("home", false); break; case "float": Float_(); break; case "timer": Page("focus", true); break; case "later": Page("later", true); break;
                 case "download": if (c != null) { if (c.IsDefaultDownloadDialogOpen) c.CloseDefaultDownloadDialog(); else c.OpenDefaultDownloadDialog(); } break;
                 case "star": Star(); break; case "shield": ShieldMenu(); break; case "more": MainMenu(); break; case "focus": if (t != null && t.Web != null) t.Web.Focus(); break;
             }
@@ -266,7 +268,7 @@ namespace QuietOwl {
         void Tell(string s, string label, Action a) { Log("tell: " + s); notice.Tell(s, label, a); Arrange(); notice.BringToFront(); }
 
         void ShieldMenu() {
-            Tab t = cur; if (t == null || t.Own) return; string h = t.Top; var m = MenuLook.New(); bool off = guard.Engine.isOff(h);
+            Tab t = cur; if (t == null || t.Own) return; string h = t.Top; var m = MenuLook.New("shield"); bool off = guard.Engine.isOff(h);
             var head = MenuLook.Add(m.Items, "shield", (off ? "Protection is off for " : "Protection is on for ") + Ui.Short(h), null, null); head.Enabled = false; head.Font = Ui.Font(14, true);
             if (h.EndsWith("sudoku-arena.net") && off) MenuLook.Add(m.Items, null, "Made by us. Ads here pay for extra hints.", null, null).Enabled = false;
             if (!off) { MenuLook.Add(m.Items, null, t.Blocked + " blocked on this page", null, null).Enabled = false; if (t.Pops + t.Moves > 0) MenuLook.Add(m.Items, null, t.Pops + " pop-ups and " + t.Moves + " forced redirects", null, null).Enabled = false; }
@@ -283,11 +285,16 @@ namespace QuietOwl {
         void StartPick() { if (cur == null || cur.Core == null) return; string m = store.Json(new { k = guard.Key, pick = true }); cur.Core.PostWebMessageAsJson(m); foreach (var f in cur.Posts.ToArray()) f(m); Tell("Click the ad you want to hide", "Cancel", () => cur.Core.PostWebMessageAsJson(store.Json(new { k = guard.Key, pick = false }))); }
 
         void MainMenu() {
-            Tab t = cur; var c = t == null ? null : t.Core; bool on = c != null && !t.Own; var m = MenuLook.New();
+            Tab t = cur; var c = t == null ? null : t.Core; bool on = c != null && !t.Own; var m = MenuLook.New("more");
+            if (upd.Ready) { MenuLook.Add(m.Items, "download", "Update to " + upd.Version, null, () => Page("update", true)); m.Items.Add(new ToolStripSeparator()); }
             MenuLook.Add(m.Items, "plus", "New tab", "Ctrl+T", () => NewTab(false));
             MenuLook.Add(m.Items, "private", "New private tab", "Ctrl+Shift+N", () => NewTab(true));
             m.Items.Add(new ToolStripSeparator());
             MenuLook.Add(m.Items, "later", "Watch later", null, () => Page("later", true)); MenuLook.Add(m.Items, "star", "Bookmarks", "Ctrl+Shift+O", () => Page("bookmarks", true)); MenuLook.Add(m.Items, "clock", "History", "Ctrl+H", () => Page("history", true)); MenuLook.Add(m.Items, "download", "Downloads", "Ctrl+J", () => Do("download"));
+            MenuLook.Add(m.Items, null, "Show bookmarks bar", "Ctrl+Shift+B", () => MarksShow(!MarksOn)).Checked = MarksOn;
+            m.Items.Add(new ToolStripSeparator());
+            if (on || flo != null) MenuLook.Add(m.Items, "float", flo != null ? "Bring floating window back" : "Float this video or site", "Ctrl+Shift+F", Float_);
+            MenuLook.Add(m.Items, "split", Paired ? "End split view" : "Split view", "Ctrl+Shift+D", Split); MenuLook.Add(m.Items, "note", "Quick notes", "Ctrl+Shift+E", Notes_).Checked = notes != null && notes.Visible; MenuLook.Add(m.Items, "timer", "Focus timer", FocusLeft == "" ? null : FocusLeft, () => Page("focus", true));
             m.Items.Add(new ToolStripSeparator());
             if (on) {
                 if (!t.Priv) MenuLook.Add(m.Items, "later", "Add to Watch later", null, () => AddLater(t.Url, t.Title));
@@ -300,15 +307,18 @@ namespace QuietOwl {
                 MenuLook.Add(m.Items, "save", "Print or save as PDF", "Ctrl+P", () => c.ShowPrintUI());
                 m.Items.Add(new ToolStripSeparator());
             }
-            MenuLook.Add(m.Items, "shield", "Safety check", null, () => Page("safety", true)); MenuLook.Add(m.Items, "heart", "Support us", null, () => Page("support", true)); MenuLook.Add(m.Items, "settings", "Settings", "Ctrl+,", () => Page("settings", true));
+            MenuLook.Add(m.Items, "chart", "Weekly report", null, () => Page("report", true)); MenuLook.Add(m.Items, "shield", "Safety check", null, () => Page("safety", true)); MenuLook.Add(m.Items, "heart", "Support us", null, () => Page("support", true)); MenuLook.Add(m.Items, "settings", "Settings", "Ctrl+,", () => Page("settings", true));
             var r = top.MoreOnScreen; m.Show(new Point(r.Right, r.Bottom + Ui.Dp(4)), ToolStripDropDownDirection.BelowLeft);
         }
 
+        void Step(int by) { int n = tabs.Count, i = tabs.IndexOf(cur); for (int k = 1; k < n; k++) { Tab t = tabs[((i + by * k) % n + n) % n]; if (!IsFloat(t)) { Pick(t); return; } } }
         bool Shortcut(Keys k) {
+            if (MenuLook.IsOpen && k == Keys.Escape) { MenuLook.CloseOpen(); return true; }
             Tab t = cur; var c = t == null ? null : t.Core; int i = tabs.IndexOf(t), n = tabs.Count;
             switch (k) {
                 case Keys.Control | Keys.T: NewTab(false); return true; case Keys.Control | Keys.Shift | Keys.N: NewTab(true); return true; case Keys.Control | Keys.W: case Keys.Control | Keys.F4: Close(t); return true; case Keys.Control | Keys.Shift | Keys.T: Reopen(); return true;
-                case Keys.Control | Keys.Tab: case Keys.Control | Keys.PageDown: if (n > 0) Pick(tabs[(i + 1) % n]); return true; case Keys.Control | Keys.Shift | Keys.Tab: case Keys.Control | Keys.PageUp: if (n > 0) Pick(tabs[(i + n - 1) % n]); return true;
+                case Keys.Control | Keys.Tab: case Keys.Control | Keys.PageDown: Step(1); return true; case Keys.Control | Keys.Shift | Keys.Tab: case Keys.Control | Keys.PageUp: Step(-1); return true;
+                case Keys.Control | Keys.Shift | Keys.F: Float_(); return true; case Keys.Control | Keys.Shift | Keys.D: Split(); return true; case Keys.Control | Keys.Shift | Keys.E: Notes_(); return true; case Keys.Control | Keys.Shift | Keys.B: MarksShow(!MarksOn); return true;
                 case Keys.Control | Keys.L: case Keys.Alt | Keys.D: case Keys.F6: top.Box.Visible = true; top.Box.Focus(); top.Address(); return true;
                 case Keys.Alt | Keys.Left: Do("back"); return true; case Keys.Alt | Keys.Right: Do("forward"); return true; case Keys.Alt | Keys.Home: Do("home"); return true; case Keys.Control | Keys.R: case Keys.F5: Do("reload"); return true;
                 case Keys.Control | Keys.D: Star(); return true; case Keys.Control | Keys.H: Page("history", true); return true; case Keys.Control | Keys.Shift | Keys.O: Page("bookmarks", true); return true; case Keys.Control | Keys.J: Do("download"); return true; case Keys.Control | Keys.Oemcomma: Page("settings", true); return true;
@@ -322,32 +332,34 @@ namespace QuietOwl {
 
         // ------------------------------------------------------------ video, sleep timer, watching
 
-        long sleepAt; bool sleepEnd; double sleptPos, sleptLen; int beat; Point lastMouse; int moved; long lastNote;
+        long sleepAt; bool sleepEnd; double sleptPos, sleptLen; int beat; Point lastMouse; int moved; bool sleepFloat;      // the timer watches the floating video, not the one in front
         string SleepText { get { return sleepEnd ? "End of video" : sleepAt == 0 ? "Off" : Math.Max(1, (int)Math.Round((sleepAt - Store.Now) / 60000.0)) + " min left"; } }
-        void SleepMenu() {
+        void SleepMenu() { sleepFloat = false; SleepList(); }
+        void SleepList() {
             var m = MenuLook.New(); int[] min = { 0, 15, 30, 45, 60, 90, -1 }; string[] w = { "Off", "15 minutes", "30 minutes", "45 minutes", "1 hour", "1 hour 30 minutes", "End of this video" };
             MenuLook.Add(m.Items, "moon", "Pause the video after", null, null).Enabled = false;
             for (int i = 0; i < min.Length; i++) { int q = i; MenuLook.Add(m.Items, null, w[i], null, () => { sleepEnd = min[q] < 0; sleepAt = min[q] > 0 ? Store.Now + min[q] * 60000L : 0; sleptPos = sleptLen = 0; if (!full) Tell(q == 0 ? "Sleep timer is off" : sleepEnd ? "The video will pause at its end" : "The video will pause in " + min[q] + " minutes", null, null); }); }
             m.Show(MousePosition);
         }
         void Sleeping() {
-            if (sleepAt == 0 && !sleepEnd) return; bool now = sleepAt > 0 && Store.Now >= sleepAt;
+            if (sleepAt == 0 && !sleepEnd) return; var video = sleepFloat && flo != null ? flo.Video : this.video; bool now = sleepAt > 0 && Store.Now >= sleepAt;
             if (sleepEnd && video.Playing && !video.Live) { now = video.End - video.Pos < 1.2 || sleptLen > 0 && sleptLen - sleptPos < 8 && (video.Pos < sleptPos - 5 || Math.Abs(video.End - sleptLen) > 4); sleptPos = video.Pos; sleptLen = video.End; }
             if (!now) return; sleepAt = 0; sleepEnd = false; if (!video.Playing) return; video.Send("h"); if (!full) Tell("Paused by the sleep timer", null, null);
         }
-        void Watching() {
-            Tab t = cur; if (t == null || t.Priv || t.Own || !video.On) return;
-            if (t.ResumeAt > 0 && Math.Abs(video.End - t.ResumeLen) < 4) { double to = t.ResumeAt; t.ResumeAt = 0; if (to - video.Pos > 15) Tell("You stopped at " + Ui.Clock(to), "Resume", () => video.Send("t" + VideoState.Num(to))); lastNote = Store.Now; }
-            if (!video.Playing || video.Live || video.End - video.Start < 180 || Store.Now - lastNote < 5000 || !store.On("history", true) || t.ResumeAt == 0 && video.Pos < 30) return;
-            lastNote = Store.Now; bool done = video.End - video.Pos < 45;
+        void Watching(Tab t, VideoState video) {
+            if (t == null || t.Priv || t.Own || !video.On) return;
+            if (t == cur && t.ResumeAt > 0 && Math.Abs(video.End - t.ResumeLen) < 4) { double to = t.ResumeAt; t.ResumeAt = 0; if (to - video.Pos > 15) Tell("You stopped at " + Ui.Clock(to), "Resume", () => video.Send("t" + VideoState.Num(to))); t.Noted = Store.Now; }
+            if (!video.Playing || video.Live || video.End - video.Start < 180 || Store.Now - t.Noted < 5000 || !store.On("history", true) || t.ResumeAt == 0 && video.Pos < 30) return;
+            t.Noted = Store.Now; bool done = video.End - video.Pos < 45;
             store.Watched(t.Url, t.Title, done ? video.End : video.Pos, video.End);
             if (done) { if (store.Str("w.url", "") == t.Url) store.Set("w.url", null); return; }
             store.Set("w.url", t.Url); store.Set("w.title", t.Name); store.Set("w.pos", video.Pos); store.Set("w.len", video.End);
         }
+        bool hadVideo; public bool VideoHere { get { return video.On; } }
         void Tick() {
             beat++;
             if (cur != null && cur.Loading && !cur.Own) { top.Spin = (beat % 8) / 8f; top.Invalidate(); }
-            Watching(); Sleeping();
+            Watching(cur, video); if (flo != null) Watching(flo.T, flo.Video); Sleeping(); if (beat % 4 == 0) { FocusTick(); if (video.On != hadVideo) { hadVideo = video.On; top.Invalidate(); } }
             int mode = cur == null || cur.Own ? 2 : store.Int("skip:" + Hosts.site(cur.Top), store.Int("skip", 0));
             bool want = video.On && (mode == 1 || mode == 0 && !video.BuiltIn);
             bool show = want && !full; if (strip.Visible != show) { strip.Visible = show; Arrange(); } if (show) strip.Tick();
@@ -360,16 +372,17 @@ namespace QuietOwl {
 
         void Arrange() {
             if (top == null || strip == null) return; int w = ClientSize.Width, h = ClientSize.Height, y = full ? 0 : Ui.Dp(TopBar.TABS + TopBar.BAR);
-            top.Visible = !full; top.SetBounds(0, 0, w, Ui.Dp(TopBar.TABS + TopBar.BAR));
+            top.Visible = !full; top.SetBounds(0, 0, w, Ui.Dp(TopBar.TABS + TopBar.BAR)); bool mb = marks != null && MarksOn && !full; if (marks != null) { marks.Visible = mb; if (mb) { marks.SetBounds(0, y, w, Ui.Dp(MarkBar.H)); y += marks.Height; } }
+            if (notes != null && notes.Visible && !full) { int nw = Math.Min(Ui.Dp(340), w * 2 / 5); w -= nw; notes.SetBounds(w, y, nw, h - y); notes.BringToFront(); }
             int b = h; if (notice.Visible && !full) { b -= notice.Height; notice.SetBounds(0, b, w, notice.Height); } if (strip.Visible && !full) { b -= strip.Height; strip.SetBounds(0, b, w, strip.Height); }
-            var r = new Rectangle(0, y, w, Math.Max(0, b - y)); blank.Bounds = r; foreach (Tab t in tabs) if (t.Web != null && !t.Web.IsDisposed && t.Web.Bounds != r) t.Web.Bounds = r;
+            var r = new Rectangle(0, y, w, Math.Max(0, b - y)); blank.Bounds = r; foreach (Tab t in tabs) if (t.Web != null && !t.Web.IsDisposed && !IsFloat(t)) { var q = Pane(t, r); if (t.Web.Bounds != q) t.Web.Bounds = q; }
         }
         protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); Arrange(); }
         public void Full(bool on) {
             if (full == on) return; full = on; HideSuggest();
             if (on) { wasMax = Maximized; before = wasMax ? RestoreBounds : Bounds; var s = Screen.FromControl(this).Bounds; if (wasMax) WindowState = FormWindowState.Normal; FormBorderStyle = FormBorderStyle.None; Bounds = s; }
             else { FormBorderStyle = FormBorderStyle.Sizable; Bounds = before; if (wasMax) WindowState = FormWindowState.Maximized; if (overlay != null) overlay.Hide(); Frame(); }
-            Arrange(); top.Invalidate();
+            Arrange(); top.Invalidate(); Tab side = Partner; if (side != null && side.Web != null) { side.Web.Visible = !on; if (on) cur.Web.BringToFront(); }
         }
 #if LOOK
         int Dots { get { return 96; } }
@@ -380,15 +393,17 @@ namespace QuietOwl {
         protected override void OnActivated(EventArgs e) { base.OnActivated(e); active = true; top.Invalidate(); } protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); active = false; HideSuggest(); top.Invalidate(); }
         protected override void OnResize(EventArgs e) { base.OnResize(e); HideSuggest(); }
 #if !LOOK
-        protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); Ui.S = e.DeviceDpiNew / 96f; notice.Height = Ui.Dp(46); if (overlay != null) { overlay.Dispose(); overlay = null; } MakeStrip(); top.Place(); Arrange(); top.Invalidate(); }
+        protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); Ui.S = e.DeviceDpiNew / 96f; notice.Height = Ui.Dp(46); if (overlay != null) { overlay.Dispose(); overlay = null; } MakeStrip(); top.Place(); marks.Fill(); if (notes != null) notes.Style(); Arrange(); top.Invalidate(); }
 #endif
         protected override void OnFormClosing(FormClosingEventArgs e) {
             base.OnFormClosing(e); if (full) Full(false); var r = Maximized ? RestoreBounds : Bounds;
-            if (WindowState != FormWindowState.Minimized) store.Set("window", r.X + "," + r.Y + "," + r.Width + "," + r.Height + "," + (Maximized ? 1 : 0)); Remember(); store.Week(); store.Flush();
+            if (WindowState != FormWindowState.Minimized) store.Set("window", r.X + "," + r.Y + "," + r.Width + "," + r.Height + "," + (Maximized ? 1 : 0)); Remember(); store.Week(); if (notes != null) store.Changed("notes");
+            if (!installing && !e.Cancel && e.CloseReason != CloseReason.WindowsShutDown && upd.Due) installing = upd.Run(false);
+            store.Flush(); if (flo != null) { var f = flo; flo = null; f.Dispose(); }
         }
         public void Restyle() {
-            Ui.Theme(store); BackColor = blank.BackColor = Ui.CARD; Frame(); MakeStrip(); top.Place(); top.Invalidate(); Arrange();
-            foreach (Tab t in tabs) if (t.Core != null) { t.Web.DefaultBackgroundColor = Ui.CARD; t.Core.Profile.PreferredColorScheme = Ui.Light ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark; }
+            Ui.Theme(store); BackColor = blank.BackColor = Ui.CARD; Frame(); MakeStrip(); top.Place(); top.Invalidate(); marks.Invalidate(); if (notes != null) notes.Style(); blank.Invalidate(); Arrange();
+            foreach (Tab t in tabs) if (t.Core != null) { t.Web.DefaultBackgroundColor = Paper(t); t.Core.Profile.PreferredColorScheme = Ui.Light ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark; }
         }
 
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);

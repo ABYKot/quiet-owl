@@ -28,20 +28,23 @@ namespace QuietOwl {
         }
 
         static object Row(Item i) { return new { i.url, title = i.title == "" ? Ui.Short(Hosts.of(i.url)) : i.title, host = Ui.Short(Hosts.of(i.url)), i.folder, i.t, i.pos, i.len }; }
-        internal string State(string page, bool priv, string q) {
+        internal string State(string page, bool priv, string q, Tab t = null) {
             var o = new Dictionary<string, object> { { "page", page }, { "light", Ui.Light }, { "priv", priv }, { "version", VERSION } };
             switch (page) {
                 case "history": o["rows"] = (string.IsNullOrEmpty(q) ? store.History.Take(400) : store.Find(q, 400)).Select(Row).ToList(); o["on"] = store.On("history", true); break;
                 case "bookmarks": o["rows"] = store.Marks.Select(Row).ToList(); break;
                 case "later": o["rows"] = store.Later.Select(Row).ToList(); break;
                 case "settings":
-                    foreach (string k in new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen" }) o[k] = store.On(k, true); o["forget"] = store.On("forget", false);
+                    foreach (string k in new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "marksbar", "autoupdate", "report" }) o[k] = store.On(k, true); o["forget"] = store.On("forget", false);
                     o["search"] = store.Int("search", 0); o["searches"] = SEARCH.Select(x => x[0]).ToList(); o["theme"] = store.Int("theme", 0); o["finger"] = guard.Finger; o["skip"] = store.Int("skip", 0); o["wall"] = store.Str("wall", ""); o["ownwall"] = File.Exists(Path.Combine(store.Dir, "wall.jpg"));
                     o["threats"] = guard.ThreatCount; o["updated"] = Math.Min(store.Long("updated", 0), store.Long("threats", 0)); o["updating"] = guard.Updating; o["rules"] = guard.Engine == null ? 0 : guard.Engine.ruleCount; o["off"] = store.List("off"); o["hide"] = store.List("hide"); o["keep"] = store.List("keep"); break;
                 case "safety":
                     string v = ""; try { v = env == null ? "" : env.BrowserVersionString; } catch (Exception) { }
                     long up = Math.Min(store.Long("updated", 0), store.Long("threats", 0)); o["engine"] = v.Split(' ')[0]; o["updated"] = up; o["updating"] = guard.Updating; o["old"] = up == 0 || Store.Now - up > 14 * 86400000L;
                     foreach (string k in new[] { "guard", "https", "links", "smartscreen" }) o[k] = store.On(k, true); o["finger"] = guard.Finger; o["forget"] = store.On("forget", false); o["off"] = store.List("off").Where(x => x != "sudoku-arena.net").ToList(); o["week"] = store.Week(); o["isdefault"] = IsDefault(); break;
+                case "focus": o["end"] = FocusEnd; o["now"] = Store.Now; o["min"] = store.Int("focus.min", 25); o["sites"] = FocusSites; o["from"] = t == null ? null : t.FocusUrl; o["host"] = t == null || t.FocusUrl == null ? "" : Ui.Short(Hosts.of(t.FocusUrl)); o["today"] = store.Counted("f", 0); break;
+                case "report": store.Week(); o["days"] = Enumerable.Range(0, 14).Select(i => 13 - i).Select(i => new { t = (long)(DateTime.Now.Date.AddDays(-i).ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds, n = store.Counted("d", i), p = store.Counted("p", i), w = store.Counted("w", i), f = store.Counted("f", i) }).ToList(); break;
+                case "update": o["busy"] = upd.Busy; o["ready"] = upd.Ready; o["next"] = upd.Version; o["notes"] = upd.Notes; o["date"] = upd.Date; o["auto"] = store.On("autoupdate", true); o["due"] = store.Long("upd.since", Store.Now) + Updater.WAIT; o["checked"] = store.Long("upd.checked", 0); break;
                 case "support": o["mail"] = MAIL; break;
                 default:
                     o["page"] = "home"; o["sites"] = store.Sites().Select(x => new { x.url, x.title, host = Hosts.site(Hosts.of(x.url)) }).ToList(); o["week"] = store.Week(); o["wall"] = store.Str("wall", ""); string w = store.Str("w.url", null);
@@ -54,7 +57,7 @@ namespace QuietOwl {
         void PageAsks(Tab t, string json) {
             Dictionary<string, object> m; try { m = store.Parse(json) as Dictionary<string, object>; } catch (Exception) { return; } if (m == null) return;
             Func<string, string> s = n => { object v; return m.TryGetValue(n, out v) ? v as string ?? (v == null ? null : v + "") : null; }; string page = t.Url.Substring(Tab.OWN.Length).Split('?', '#')[0], url = s("url");
-            Action again = () => { if (t.Core != null && t.Own) t.Core.PostWebMessageAsJson(State(t.Url.Substring(Tab.OWN.Length).Split('?', '#')[0], t.Priv, s("q"))); };
+            Action again = () => { if (t.Core != null && t.Own) t.Core.PostWebMessageAsJson(State(t.Url.Substring(Tab.OWN.Length).Split('?', '#')[0], t.Priv, s("q"), t)); };
             Log("page " + s("do"));
             switch (s("do")) {
                 case "load": again(); break;
@@ -73,6 +76,13 @@ namespace QuietOwl {
                 case "mark.remove": store.Unmark(url); again(); top.Invalidate(); break;
                 case "mark.save": { string u = Typed(s("address") ?? ""); if (u != null) store.SetMark(url, u, s("name") ?? "", s("folder") ?? ""); again(); break; }
                 case "set": SetFromPage(s("key"), m.ContainsKey("value") ? m["value"] : null); again(); break;
+                case "focus.start": { int min; if (int.TryParse(s("value"), out min)) FocusStart(min); again(); break; }
+                case "focus.stop": FocusStop(); again(); break;
+                case "focus.add": FocusSite(s("address"), true); again(); break;
+                case "focus.remove": if (!Focusing) FocusSite(s("item"), false); again(); break;
+                case "focus.open": if (t.FocusUrl != null && !Focusing) { string u = t.FocusUrl; t.FocusUrl = null; Load(t, u); } break;
+                case "upd.check": { var up = upd.Check(); again(); up.ContinueWith(x => Later(() => { Tell(x.Result, null, null); again(); })); break; }
+                case "upd.now": UpdateNow(); break; case "upd.later": UpdateLater(); again(); break;
                 case "update": { var up = guard.Update(true); again(); up.ContinueWith(x => Later(() => { Tell(x.Result, null, null); again(); })); break; }
                 case "unhide": store.Change("hide", s("item"), false); guard.Apply(); again(); break;
                 case "protect": store.Change("off", s("item"), false); guard.Apply(); again(); break;
@@ -87,10 +97,10 @@ namespace QuietOwl {
             }
         }
         void SetFromPage(string k, object v) {
-            if (v is bool && new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "forget" }.Contains(k)) store.Set(k, v);
+            if (v is bool && new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "forget", "marksbar", "autoupdate", "report" }.Contains(k)) store.Set(k, v);
             else if (v is int && new[] { "search", "theme", "finger", "skip" }.Contains(k)) store.Set(k, v);
             else if (k == "wall" && v is string && System.Text.RegularExpressions.Regex.IsMatch((string)v, "^[a-z]*$")) store.Set(k, v); else return;
-            if (k == "theme") Restyle(); guard.Apply();
+            if (k == "marksbar") Arrange(); if (k == "theme") Restyle(); guard.Apply();
             if (k == "smartscreen" || k == "passwords" || k == "finger") foreach (Tab t in tabs) if (t.Core != null) { t.Core.Settings.IsReputationCheckingRequired = store.On("smartscreen", true); t.Core.Settings.IsPasswordAutosaveEnabled = !t.Priv && store.On("passwords", true); t.Core.Profile.PreferredTrackingPreventionLevel = guard.Finger == 2 ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced; }
             if (k == "history" && Equals(v, false)) store.Set("w.url", null);
         }

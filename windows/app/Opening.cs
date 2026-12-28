@@ -35,7 +35,7 @@ namespace QuietOwl {
         async void Fallback(Tab t, string u) { t.PlainUrl = u; await Task.Delay(10000); if ((object)t.PlainUrl == u && !IsDisposed) Fell(t); }
         bool Fell(Tab t) { string u = t.PlainUrl; if (u == null) return false; t.PlainUrl = null; Later(() => { if (t.Core != null) { t.Core.Stop(); Warn(t, u, Warning.PLAIN, null); } }); return true; }
 
-        void Warn(Tab t, string u, int kind, string real) { t.WarnUrl = u; t.WarnKind = kind; t.WarnReal = real; t.WarnToken = Guid.NewGuid().ToString("N"); t.Loading = false; Log("warn " + kind + " " + u); Nav(t, Tab.OWN + "warn/" + t.WarnToken); if (t == cur) top.Address(); }
+        void Warn(Tab t, string u, int kind, string real) { t.WarnUrl = u; t.WarnKind = kind; t.WarnReal = real; t.WarnToken = Guid.NewGuid().ToString("N"); t.Loading = false; if (kind != Warning.PLAIN) store.Count("w", 1); Log("warn " + kind + " " + u); Nav(t, Tab.OWN + "warn/" + t.WarnToken); if (t == cur) top.Address(); }
         /** Shows a warning if one is due. */
         bool Stopped(Tab t, string u) {
             string h = Hosts.of(u);
@@ -56,7 +56,7 @@ namespace QuietOwl {
             else if (t.CanBack) t.Core.GoBack(); else Nav(t, Tab.OWN + "home");
         }
 
-        void Stop(Tab t, string say, string to) { Hit(t); t.Moves++; Tell(say + Ui.Short(Hosts.of(to)), "Open", () => Open(to, t.Priv, true)); }
+        void Stop(Tab t, string say, string to) { Hit(t); t.Moves++; store.Count("p", 1); Tell(say + Ui.Short(Hosts.of(to)), "Open", () => Open(to, t.Priv, true)); }
 
         void NavStart(Tab t, CoreWebView2NavigationStartingEventArgs e) {
             string u = e.Uri; bool ours = t.ByUs || e.IsRedirected && t.Chain; if (!e.IsRedirected) { ours = t.ByUs; t.Chain = t.ByUs; } t.ByUs = false;
@@ -79,12 +79,15 @@ namespace QuietOwl {
             string n = form || again || ours && !e.IsRedirected ? u : Ready(t, u);
             if (n != u) { e.Cancel = true; Later(() => Nav(t, n)); return; }
             if (guard.Risky(to) || Plain(u) && !form) { e.Cancel = true; Later(() => Stopped(t, u)); return; }
+            if (Resting(to)) { e.Cancel = true; Later(() => Rest(t, u)); return; }
             t.WarnUrl = null; t.LastMain = u; t.Top = to; t.Off = guard.Engine.isOff(to); t.Loading = true; if (!e.IsRedirected) { t.Blocked = t.Pops = t.Moves = 0; }
-            if (t == cur) { video.Reset(); top.Invalidate(); }
+            if (IsFloat(t)) flo.Moved(); if (t == cur) { video.Reset(); top.Invalidate(); }
         }
+        /** Sites that set no background expect white; our own pages start in the theme's colour. */
+        static System.Drawing.Color Paper(Tab t) { return t.Own || !t.Url.StartsWith("http") ? Ui.CARD : System.Drawing.Color.White; }
         void Source(Tab t) {
             string u = t.Core.Source; bool warn = u.StartsWith(Tab.OWN + "warn/"); if (!warn) t.WarnUrl = null;
-            t.Url = u; if (u.StartsWith("http") && !t.Own) { t.PlainUrl = null; t.Top = Hosts.of(u); t.Off = guard.Engine.isOff(t.Top); t.Hosts_.Add(t.Top); if (!t.Priv) store.Visit(u, null); } else { t.Title = ""; t.Icon = null; }
+            t.Url = u; t.Web.DefaultBackgroundColor = Paper(t); if (u.StartsWith("http") && !t.Own) { t.PlainUrl = null; t.Top = Hosts.of(u); t.Off = guard.Engine.isOff(t.Top); t.Hosts_.Add(t.Top); if (!t.Priv) store.Visit(u, null); } else { t.Title = ""; t.Icon = null; }
             if (t == cur) { top.Place(); top.Address(); } Titles(); Remember();
         }
         void NavDone(Tab t, CoreWebView2NavigationCompletedEventArgs e) {
@@ -119,7 +122,7 @@ namespace QuietOwl {
             Dictionary<string, object> m; try { m = store.Parse(json) as Dictionary<string, object>; } catch (Exception) { return; }
             object k; if (m == null || !m.TryGetValue("k", out k) || !Equals(k, guard.Key)) return; Func<string, string> s = n => { object v; return m.TryGetValue(n, out v) ? v + "" : ""; };
             switch (s("t")) {
-                case "v": if (t == cur) video.Report(s("id"), s("s"), c => back(store.Json(new { k = guard.Key, c }))); break;
+                case "v": if (IsFloat(t)) flo.Video.Report(s("id"), s("s"), c => back(store.Json(new { k = guard.Key, c }))); else if (t == cur) video.Report(s("id"), s("s"), c => back(store.Json(new { k = guard.Key, c }))); break;
                 case "l": t.LinkUrl = s("h"); t.LinkAt = Store.Now; t.LinkButton = s("b") == "1" ? 1 : 0; break;
                 case "c": Log("late rules for " + s("h")); back(store.Json(new { k = guard.Key, cfg = guard.Config(s("u"), s("h"), t.Top) })); break;
                 case "p": string sel = s("sel"), host = s("host").ToLowerInvariant();
@@ -144,7 +147,7 @@ namespace QuietOwl {
                     var w = await Make(n); if (w == null) return; n.ByUs = true; e.NewWindow = w.CoreWebView2; if (!back) Pick(n); else w.Visible = false; return;
                 }
                 // to the page the window opened; in truth it stays empty and unseen
-                Hit(t); t.Pops++; if (!blank_) Tell("Pop-up blocked: " + Ui.Short(to), "Open", () => Open(u, t.Priv, true));
+                Hit(t); t.Pops++; store.Count("p", 1); if (!blank_) Tell("Pop-up blocked: " + Ui.Short(to), "Open", () => Open(u, t.Priv, true));
                 var g = new Tab { Priv = t.Priv }; var hidden = await Ghost(g, t); if (hidden != null) e.NewWindow = hidden;
             } catch (Exception x) { Log("window failed " + x.Message); } finally { d.Complete(); }
         }
@@ -188,7 +191,7 @@ namespace QuietOwl {
             if (e.ContextMenuTarget.HasLinkUri && e.ContextMenuTarget.LinkUri.StartsWith("http")) {
                 string l = e.ContextMenuTarget.LinkUri, w = e.ContextMenuTarget.HasLinkText ? e.ContextMenuTarget.LinkText : null;
                 foreach (var i in e.MenuItems.Where(x => x.Name == "openLinkInNewWindow" || x.Name == "openLinkInNewTab").ToList()) e.MenuItems.Remove(i);
-                add("Open link in new tab", () => Open(l, t.Priv, false)); add("Open link in private tab", () => Open(l, true, true)); if (!t.Priv) add("Add link to Watch later", () => AddLater(l, w));
+                add("Open link in new tab", () => Open(l, t.Priv, false)); add("Open link in split view", () => SplitWith(new Tab { Url = l, Top = Hosts.of(l), Priv = t.Priv })); add("Open link in private tab", () => Open(l, true, true)); if (!t.Priv) add("Add link to Watch later", () => AddLater(l, w));
             } else if (e.ContextMenuTarget.Kind == CoreWebView2ContextMenuTargetKind.Page) { if (!t.Priv) add("Add page to Watch later", () => AddLater(t.Url, t.Title)); add("Hide an ad", StartPick); }
             if (at > 0) e.MenuItems.Insert(at, env.CreateContextMenuItem("", null, CoreWebView2ContextMenuItemKind.Separator));
         }

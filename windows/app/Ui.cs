@@ -39,7 +39,7 @@ namespace QuietOwl {
         static PointF[] Points(string s) { return s.Split(';').Select(x => { string[] a = x.Split(','); return new PointF(float.Parse(a[0], CultureInfo.InvariantCulture), float.Parse(a[1], CultureInfo.InvariantCulture)); }).ToArray(); }
         /** Draws a shared line icon centred in a box. */
         public static void Icon(Graphics g, string name, RectangleF box, float size, Color c) {
-            string[] parts; if (!IconData.All.TryGetValue(name, out parts)) return;
+            string[] parts; if (!IconData.All.TryGetValue(name, out parts) && !IconMore.All.TryGetValue(name, out parts)) return;
             var old = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TranslateTransform(box.X + (box.Width - size) / 2, box.Y + (box.Height - size) / 2); g.ScaleTransform(size / 24, size / 24);
@@ -72,7 +72,26 @@ namespace QuietOwl {
         protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e) { if (e.Image != null) e.Graphics.DrawImage(e.Image, new Rectangle(e.ImageRectangle.X, (e.Item.Height - e.ImageRectangle.Height) / 2, e.ImageRectangle.Width, e.ImageRectangle.Height)); }
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) { e.ArrowColor = Ui.MUTED; base.OnRenderArrow(e); }
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) { Ui.Icon(e.Graphics, "check", new RectangleF(e.ImageRectangle.X, e.ImageRectangle.Y, e.ImageRectangle.Width, e.ImageRectangle.Height), Ui.Dp(18), Ui.INK); }
-        public static ContextMenuStrip New() { return new ContextMenuStrip { Renderer = new MenuLook(), Font = Ui.Font(13.5f, false), BackColor = Ui.CARD, ImageScalingSize = new Size(Ui.Dp(18), Ui.Dp(18)), Padding = new Padding(Ui.Dp(4)) }; }
+        // Web pages live in another process, so Windows Forms never hears a click on one and a menu would stay open. While a menu is open, look for that ourselves.
+        static ContextMenuStrip open; static string openId = "", shutId = ""; static int shutAt; static readonly Timer watch = Watch();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int k); [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p); [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        static IntPtr front;
+        static Timer Watch() {
+            var t = new Timer { Interval = 30 }; t.Tick += (s, e) => {
+                if (open == null || !open.Visible) { t.Stop(); return; }
+                bool press = new[] { 1, 2, 4 }.Any(k => (GetAsyncKeyState(k) & 0x8001) != 0);
+                if ((GetAsyncKeyState(27) & 0x8001) != 0 || GetForegroundWindow() != front && !(Control.FromHandle(GetForegroundWindow()) is ToolStripDropDown) || press && !(Control.FromHandle(WindowFromPoint(Cursor.Position)) is ToolStripDropDown)) CloseOpen();
+            }; return t;
+        }
+        public static bool IsOpen { get { return open != null && open.Visible; } }
+        public static void CloseOpen() { if (IsOpen) open.Close(ToolStripDropDownCloseReason.AppClicked); }
+        /** True right after a press closed this very menu: the same press must not open it again. */
+        public static bool JustClosed(string id) { return id == openId && IsOpen || id == shutId && Environment.TickCount - shutAt < 250; }
+        public static ContextMenuStrip New(string id = "") {
+            CloseOpen(); var m = new ContextMenuStrip { Renderer = new MenuLook(), Font = Ui.Font(13.5f, false), BackColor = Ui.CARD, ImageScalingSize = new Size(Ui.Dp(18), Ui.Dp(18)), Padding = new Padding(Ui.Dp(4)) };
+            m.Opened += (s, e) => { open = m; openId = id; front = GetForegroundWindow(); foreach (int k in new[] { 1, 2, 4, 27 }) GetAsyncKeyState(k); watch.Start(); };
+            m.Closed += (s, e) => { shutId = id; shutAt = Environment.TickCount; if (open == m) { open = null; openId = ""; } }; return m;
+        }
         public static ToolStripMenuItem Add(ToolStripItemCollection to, string icon, string text, string keys, Action act) {
             var i = new ToolStripMenuItem(text) { Padding = new Padding(0, Ui.Dp(5), 0, Ui.Dp(5)), ShortcutKeyDisplayString = keys };
             if (icon != null) i.Image = Ui.IconImage(icon, Ui.Dp(18), Ui.MUTED);
@@ -83,7 +102,7 @@ namespace QuietOwl {
 
     /** A flat button drawn with a shared icon or a word. */
     sealed class Flat : Control {
-        public string Icon, Label; public bool Main; public Color? Ink, Back; bool over, down; public float IconSize = 20;
+        public string Icon, Label; public bool Main; public Color? Ink, Back, Hover; bool over, down; public float IconSize = 20;
         readonly ToolTip tip = new ToolTip();
         public Flat(string icon, string label, string hint, Action act) { Icon = icon; Label = label; SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true); AccessibleName = hint ?? label; AccessibleRole = AccessibleRole.PushButton; if (hint != null) tip.SetToolTip(this, hint); Click += (s, e) => act(); TabStop = false; Cursor = Cursors.Hand; }
         protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
@@ -92,12 +111,13 @@ namespace QuietOwl {
         protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
         protected override void OnPaint(PaintEventArgs e) {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Color b = Main ? Ui.ACCENT : over ? Ui.HOVER : Back ?? Color.Transparent;
+            Color b = Main ? Ui.ACCENT : over ? Hover ?? Ui.HOVER : Back ?? Color.Transparent;
             if (b.A > 0) Ui.Fill(e.Graphics, down && Main ? ControlPaint.Dark(b, .02f) : b, new RectangleF(0, 0, Width - 1, Height - 1), Main || Label != null ? Ui.Dp(8) : Height / 2f);
             Color ink = Main ? Ui.ON_ACCENT : Ink ?? Ui.TEXT;
             if (Icon != null) Ui.Icon(e.Graphics, Icon, new RectangleF(0, 0, Width, Height), IconSize * Ui.S, ink);
             if (Label != null) Ui.Text(e.Graphics, Label, Ui.Font(13.5f, true), ink, ClientRectangle, TextFormatFlags.HorizontalCenter);
         }
+        public void Hint(string s) { if (AccessibleName == s) return; AccessibleName = s; tip.SetToolTip(this, s); }
         public int Fit() { return TextRenderer.MeasureText(Label, Ui.Font(13.5f, true)).Width + Ui.Dp(24); }
     }
 }
