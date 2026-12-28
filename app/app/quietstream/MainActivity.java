@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
     private ProgressBar progress;
     private ScrollView home, panel;          // panel: tabs, history or suggestions
     private boolean editing, restyleLater;
-    private int themeUsed;
+    private String themeUsed;
     private long lastNote, lastStill;
     private boolean nextPriv;                // the page about to be opened is private
     private String privName;
@@ -721,8 +721,8 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- layout
 
     private void build() {
-        themeUsed = app.prefs().getInt("theme", 0);
-        wallShown = -1;
+        themeUsed = Ui.look(this);
+        wallShown = null;
         firstHome = true;
         Ui.bars(this, Ui.CARD);
         sheet = null;
@@ -738,7 +738,7 @@ public class MainActivity extends Activity {
         t.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         pill = Ui.row(this);
         pill.setBackground(Ui.box(this, Ui.light ? Ui.CARD : Ui.FIELD, 24));
-        mark = glyph(R.drawable.ic_mark, Ui.light ? 0xFFD98E12 : Ui.ACCENT);
+        mark = glyph(R.drawable.ic_mark, Ui.MARK);
         LinearLayout.LayoutParams mp = Ui.lp(Ui.dp(this, 28), Ui.dp(this, 28), 0);
         mp.leftMargin = Ui.dp(this, 12);
         pill.addView(mark, mp);
@@ -1072,7 +1072,7 @@ public class MainActivity extends Activity {
 
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        if (Ui.wantLight(this) != Ui.light) restyle();
+        if (!Ui.look(this).equals(themeUsed)) restyle();
         else if (home.getVisibility() == View.VISIBLE && panel.getVisibility() != View.VISIBLE) showHome();
     }
 
@@ -1229,23 +1229,16 @@ public class MainActivity extends Activity {
     }
 
     private boolean wall;                     // Home shows a picture
-    private int wallShown = -1;
-    private long wallTime;
+    private String wallShown;
     private int onWall(int c) { return wall ? (c == Ui.MUTED ? 0xFFDFDCD5 : 0xFFFFFFFF) : c; }
 
+    private void newWall() { if (!Ui.look(this).equals(themeUsed)) restyle(); firstHome = true; showHome(); }
+
     private void wallpaper() {
-        int i = app.prefs().getInt("wall", 0);
-        long time = App.WALL[i].equals("own") ? app.ownWall().lastModified() : 0;
-        if (i == wallShown && time == wallTime) return;
-        wallShown = i;
-        wallTime = time;
-        Bitmap b = null;
-        if (i > 0) try {
-            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-            o.inPreferredConfig = Bitmap.Config.RGB_565;
-            if (App.WALL[i].equals("own")) b = android.graphics.BitmapFactory.decodeFile(app.ownWall().getPath(), o);
-            else { java.io.InputStream in = getAssets().open("wall/" + App.WALL[i] + ".jpg"); try { b = android.graphics.BitmapFactory.decodeStream(in, null, o); } finally { in.close(); } }
-        } catch (java.io.IOException | OutOfMemoryError e) { b = null; }
+        String k = Walls.key();
+        if (k.equals(wallShown)) return;
+        wallShown = k;
+        Bitmap b = k.isEmpty() ? null : Walls.load(1);
         wall = b != null;
         if (!wall) { home.setBackgroundColor(Ui.BG); return; }
         final Bitmap pic = b;
@@ -1697,16 +1690,11 @@ public class MainActivity extends Activity {
                 public void onClick(DialogInterface d, int w) { app.prefs().edit().putInt("theme", w).apply(); d.dismiss(); restyle(); }
             }).show();
         } });
-        if (!on) sheetRow(c, R.drawable.ic_wall, "Wallpaper", App.WALLS[app.prefs().getInt("wall", 0)], new Runnable() { public void run() {
-            final int own = App.WALL.length - 1;
-            new AlertDialog.Builder(MainActivity.this).setTitle("Wallpaper").setSingleChoiceItems(App.WALLS, app.prefs().getInt("wall", 0), new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int i) {
-                    d.dismiss();
-                    if (i == own && !app.ownWall().exists()) { tell("Choose a photo under Settings, Home wallpaper", null); return; }
-                    app.prefs().edit().putInt("wall", i).apply();
-                    firstHome = true;
-                    showHome();
-                } }).show();
+        if (!on) sheetRow(c, R.drawable.ic_wall, "Wallpaper", Walls.name(), new Runnable() { public void run() {
+            Walls.choose(MainActivity.this, new Runnable() { public void run() {
+                if (app.ownWall().exists()) { app.prefs().edit().putInt("wall", App.WALL.length - 1).putString("wallhd", "").apply(); newWall(); }
+                else tell("Choose a photo under Settings, Home wallpaper", null);
+            } }, new Runnable() { public void run() { newWall(); } });
         } });
         sheetRow(c, R.drawable.ic_shield, "Safety check", null, new Runnable() { public void run() { startActivity(new Intent(MainActivity.this, SafetyActivity.class)); } });
         sheetRow(c, R.drawable.ic_heart, "Support us", null, new Runnable() { public void run() { startActivity(new Intent(MainActivity.this, SupportActivity.class)); } });
@@ -1899,7 +1887,7 @@ public class MainActivity extends Activity {
             c.setGravity(Gravity.CENTER);
             c.setBackgroundColor(Ui.BG);
             c.setClickable(true);
-            c.addView(glyph(R.drawable.ic_mark, Ui.light ? 0xFFD98E12 : Ui.ACCENT), Ui.lp(Ui.dp(this, 88), Ui.dp(this, 88), 0));
+            c.addView(glyph(R.drawable.ic_mark, Ui.MARK), Ui.lp(Ui.dp(this, 88), Ui.dp(this, 88), 0));
             TextView t = Ui.title(this, "Locked");
             t.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 20));
             c.addView(t);
@@ -2427,7 +2415,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         live = this;
-        if (themeUsed != app.prefs().getInt("theme", 0) || Ui.wantLight(this) != Ui.light) restyle();
+        if (!Ui.look(this).equals(themeUsed)) restyle();
         if (app.prefs().getBoolean("wipe", false)) {
             app.prefs().edit().remove("wipe").apply();
             for (Tab t : tabs) if (t.web != null) { t.web.clearCache(true); t.web.clearHistory(); }

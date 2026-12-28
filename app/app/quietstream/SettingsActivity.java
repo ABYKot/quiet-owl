@@ -63,7 +63,7 @@ public class SettingsActivity extends Activity {
         Ui.tint(s);
         s.setChecked(app.prefs().getBoolean(key, def));
         s.setContentDescription(name);
-        s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean x) { app.prefs().edit().putBoolean(key, x).apply(); if (key.equals("guard")) { app.applyUser(); BlockService.settingsChanged(); } } });
+        s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton b, boolean x) { app.prefs().edit().putBoolean(key, x).apply(); if (key.equals("guard")) { app.applyUser(); BlockService.settingsChanged(); } if (key.equals("match")) recreate(); } });
         r.addView(s);
         r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { s.toggle(); } });
         l.addView(r);
@@ -97,15 +97,10 @@ public class SettingsActivity extends Activity {
         } });
         row("Translate pages to", App.LANGS[app.prefs().getInt("tl", 0)], new View.OnClickListener() { public void onClick(View v) { pick("Translate pages to", App.LANGS, "tl"); } });
 
-        row("Home wallpaper", App.WALLS[app.prefs().getInt("wall", 0)], new View.OnClickListener() { public void onClick(View v) {
-            new AlertDialog.Builder(SettingsActivity.this).setTitle("Home wallpaper").setSingleChoiceItems(App.WALLS, app.prefs().getInt("wall", 0), new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int i) {
-                    d.dismiss();
-                    if (App.WALL[i].equals("own")) { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 3); return; }
-                    app.prefs().edit().putInt("wall", i).apply();
-                    draw();
-                } }).show();
+        row("Home wallpaper", Walls.name(), new View.OnClickListener() { public void onClick(View v) {
+            Walls.choose(SettingsActivity.this, new Runnable() { public void run() { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 3); } }, new Runnable() { public void run() { recreate(); } });
         } });
+        toggle("Match the wallpaper", "Quiet Owl takes its colours from your picture. With the theme on automatic it also turns light or dark to suit it.", "match", true);
 
         head("Video");
         row("10-second skip buttons", SKIP[app.prefs().getInt("skip", 0)], new View.OnClickListener() { public void onClick(View v) { pick("10-second skip buttons", SKIP, "skip"); } });
@@ -213,12 +208,12 @@ public class SettingsActivity extends Activity {
                     try { b = android.graphics.BitmapFactory.decodeStream(in, null, o); } finally { in.close(); }
                     if (b == null) throw new Exception("not a picture");
                     App.save(b, app.ownWall(), false);
-                    app.prefs().edit().putInt("wall", App.WALL.length - 1).apply();
+                    app.prefs().edit().putInt("wall", App.WALL.length - 1).putString("wallhd", "").apply();
                     m = "Wallpaper set";
                 }
             } catch (Exception | OutOfMemoryError e) { m = q == 1 ? "Could not save the backup" : q == 2 ? "This file is not a Quiet Owl backup" : "Could not use that picture"; }
             final String s = m;
-            runOnUiThread(new Runnable() { public void run() { Toast.makeText(app, s, Toast.LENGTH_LONG).show(); if (!isDestroyed()) draw(); } });
+            runOnUiThread(new Runnable() { public void run() { Toast.makeText(app, s, Toast.LENGTH_LONG).show(); if (!isDestroyed()) { if (q == 3) recreate(); else draw(); } } });
         } }.start();
     }
 

@@ -10,14 +10,19 @@ namespace QuietOwl {
     /** Colours, sizes and icons. The same palette as the phone app. */
     static class Ui {
         public static bool Light;
-        public static Color BG, CARD, FIELD, LINE, TEXT, MUTED, INK, WARN, HOVER;
-        public static readonly Color ACCENT = Color.FromArgb(0xF4, 0xB5, 0x44), ON_ACCENT = Color.FromArgb(0x2A, 0x1B, 0x00), RED = Color.FromArgb(0xC4, 0x2B, 0x1C);
+        public static Color BG, CARD, FIELD, LINE, TEXT, MUTED, INK, WARN, HOVER, ACCENT = Color.FromArgb(0xF4, 0xB5, 0x44), ON_ACCENT = Color.FromArgb(0x2A, 0x1B, 0x00), MARK;
+        /** The wallpaper's hue, or -1 for the standard amber. */
+        public static int Hue = -1;
+        static Color N(int like) { return C(Look.Tone(Hue, Light ? .22 : .16, like)); }
+        static Color V(int like) { return C(Look.Tone(Hue, .64, like)); }
+        public static readonly Color RED = Color.FromArgb(0xC4, 0x2B, 0x1C);
         static Color C(int x) { return Color.FromArgb(255, x >> 16 & 255, x >> 8 & 255, x & 255); }
         public static void Theme(Store s) {
             int t = s.Int("theme", 0);
-            Light = t == 1 || t == 0 && SystemLight();
-            BG = C(Light ? 0xE6E6E3 : 0x101112); CARD = C(Light ? 0xF9F9F8 : 0x1F2122); FIELD = C(Light ? 0xEAEAE7 : 0x2A2D2E); LINE = C(Light ? 0xDDDEDB : 0x34383A);
-            TEXT = C(Light ? 0x1B1C1D : 0xF1EFEA); MUTED = C(Light ? 0x5A5D61 : 0xB5B3AC); INK = C(Light ? 0x7A5200 : 0xF4B544); WARN = C(Light ? 0xA23B1E : 0xFF9A7A); HOVER = C(Light ? 0xDADAD6 : 0x303335);
+            string[] m = s.On("match", true) ? s.Str("wall.mood", "").Split(' ') : new string[0]; bool on = m.Length == 4; Hue = on ? int.Parse(m[2]) : -1;
+            Light = t == 1 || t == 0 && (on ? int.Parse(m[3]) >= 50 : SystemLight());
+            BG = N(Light ? 0xE6E6E3 : 0x101112); CARD = N(Light ? 0xF9F9F8 : 0x1F2122); FIELD = N(Light ? 0xEAEAE7 : 0x2A2D2E); LINE = N(Light ? 0xDDDEDB : 0x34383A);
+            TEXT = C(Light ? 0x1B1C1D : 0xF1EFEA); MUTED = C(Light ? 0x5A5D61 : 0xB5B3AC); INK = V(Light ? 0x7A5200 : 0xF4B544); ACCENT = V(0xF4B544); ON_ACCENT = V(0x2A1B00); MARK = V(Light ? 0xD98E12 : 0xF4B544); WARN = C(Light ? 0xA23B1E : 0xFF9A7A); HOVER = N(Light ? 0xDADAD6 : 0x303335);
         }
         static bool SystemLight() { try { object v = Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1); return !(v is int) || (int)v != 0; } catch (Exception) { return true; } }
 

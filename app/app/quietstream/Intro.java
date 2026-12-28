@@ -21,7 +21,7 @@ final class Intro extends View {
 
     Intro(Context c) {
         super(c);
-        int a = Ui.light ? 0xFFD98E12 : Ui.ACCENT;
+        int a = Ui.MARK;
         amber.setColor(a);
         dark.setColor(Ui.BG);
         round(amberRound, a);

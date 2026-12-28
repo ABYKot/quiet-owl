@@ -22,27 +22,39 @@ import android.widget.TextView;
 
 /** Shared look: one neutral scale per theme, one amber accent. */
 final class Ui {
-    static int BG, CARD, FIELD, LINE, TEXT, MUTED, INK, WARN;           // set by theme()
-    static final int ACCENT = 0xFFF4B544, ON_ACCENT = 0xFF2A1B00;
+    static int BG, CARD, FIELD, LINE, TEXT, MUTED, INK, WARN, ACCENT = 0xFFF4B544, ON_ACCENT = 0xFF2A1B00, MARK;           // set by theme()
     static boolean light;
-    static final String[] THEMES = {"Follow phone", "Light", "Dark"};
+    static final String[] THEMES = {"Automatic", "Light", "Dark"};
 
     static boolean wantLight(Context c) {
         int t = App.me.prefs().getInt("theme", 0);
+        int[] m = t == 0 ? Walls.mood() : null;
+        if (m != null) return m[1] >= 50;
         return t == 1 || t == 0 && (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
+
+    /** The look the settings ask for. A screen that was built with another one has to be built again. */
+    static String look(Context c) { int[] m = Walls.mood(); return wantLight(c) + " " + (m == null ? -1 : m[0]); }
+    private static int hue;
+    private static int n(int like) { return Look.tone(hue, light ? .22 : .16, like); }
+    private static int v(int like) { return Look.tone(hue, .64, like); }
 
     /** Call before a screen builds its views. */
     static void theme(Activity a) {
         light = wantLight(a);
+        int[] m = Walls.mood();
+        hue = m == null ? -1 : m[0];
+        ACCENT = v(0xFFF4B544);
+        ON_ACCENT = v(0xFF2A1B00);
+        MARK = v(light ? 0xFFD98E12 : 0xFFF4B544);
         a.setTheme(light ? R.style.AppLight : R.style.App);
-        BG = light ? 0xFFF3F3F1 : 0xFF151617;
-        CARD = light ? 0xFFFFFFFF : 0xFF1F2122;
-        FIELD = light ? 0xFFEAEAE7 : 0xFF2A2D2E;
-        LINE = light ? 0xFFDDDEDB : 0xFF34383A;
+        BG = n(light ? 0xFFF3F3F1 : 0xFF151617);
+        CARD = n(light ? 0xFFFFFFFF : 0xFF1F2122);
+        FIELD = n(light ? 0xFFEAEAE7 : 0xFF2A2D2E);
+        LINE = n(light ? 0xFFDDDEDB : 0xFF34383A);
         TEXT = light ? 0xFF1B1C1D : 0xFFF1EFEA;
         MUTED = light ? 0xFF5A5D61 : 0xFFB5B3AC;
-        INK = light ? 0xFF7A5200 : ACCENT;
+        INK = light ? v(0xFF7A5200) : ACCENT;
         WARN = light ? 0xFFA23B1E : 0xFFFF9A7A;
     }
 

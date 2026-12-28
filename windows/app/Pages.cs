@@ -18,7 +18,7 @@ namespace QuietOwl {
                 else if (path == "reader" && t.Reader != null) { b = Encoding.UTF8.GetBytes(t.Reader); policy = "default-src 'none'; img-src https: http: data:; media-src https: http:; style-src 'unsafe-inline'"; }
                 else if (path.StartsWith("icon/")) { string f = IconFile(path.Substring(5)); type = "image/png"; if (File.Exists(f)) b = File.ReadAllBytes(f); }
                 else if (path.IndexOf("..") < 0 && System.Text.RegularExpressions.Regex.IsMatch(path, "^[a-z]+/?[a-z_-]*\\.(js|css|woff2?|ttf|jpg|png)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) {
-                    string f = path == "wall/own.jpg" ? Path.Combine(store.Dir, "wall.jpg") : Path.Combine(data, "pages", path.Replace('/', Path.DirectorySeparatorChar)); if (File.Exists(f)) b = File.ReadAllBytes(f);
+                    string f = path.StartsWith("wall/") && path.EndsWith(".jpg") && path.IndexOf('-') < 0 ? pics.Find(path.Substring(5, path.Length - 9)) ?? "" : Path.Combine(data, "pages", path.Replace('/', Path.DirectorySeparatorChar)); if (File.Exists(f)) b = File.ReadAllBytes(f);
                     type = path.EndsWith(".js") ? "text/javascript" : path.EndsWith(".css") ? "text/css" : path.EndsWith(".jpg") ? "image/jpeg" : path.EndsWith(".png") ? "image/png" : "font/" + Path.GetExtension(path).Substring(1);
                 }
                 if (b == null && path.IndexOf('.') < 0 && path.IndexOf('/') < 0) b = File.ReadAllBytes(Path.Combine(data, "pages", "app.html"));
@@ -29,14 +29,14 @@ namespace QuietOwl {
 
         static object Row(Item i) { return new { i.url, title = i.title == "" ? Ui.Short(Hosts.of(i.url)) : i.title, host = Ui.Short(Hosts.of(i.url)), i.folder, i.t, i.pos, i.len }; }
         internal string State(string page, bool priv, string q, Tab t = null) {
-            var o = new Dictionary<string, object> { { "page", page }, { "light", Ui.Light }, { "priv", priv }, { "version", VERSION } };
+            var o = new Dictionary<string, object> { { "page", page }, { "light", Ui.Light }, { "priv", priv }, { "version", VERSION }, { "colors", Ui.Hue < 0 ? null : PageColors() } };
             switch (page) {
                 case "history": o["rows"] = (string.IsNullOrEmpty(q) ? store.History.Take(400) : store.Find(q, 400)).Select(Row).ToList(); o["on"] = store.On("history", true); break;
                 case "bookmarks": o["rows"] = store.Marks.Select(Row).ToList(); break;
                 case "later": o["rows"] = store.Later.Select(Row).ToList(); break;
                 case "settings":
                     foreach (string k in new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "marksbar", "autoupdate", "report" }) o[k] = store.On(k, true); o["forget"] = store.On("forget", false);
-                    o["search"] = store.Int("search", 0); o["searches"] = SEARCH.Select(x => x[0]).ToList(); o["theme"] = store.Int("theme", 0); o["finger"] = guard.Finger; o["skip"] = store.Int("skip", 0); o["wall"] = store.Str("wall", ""); o["ownwall"] = File.Exists(Path.Combine(store.Dir, "wall.jpg"));
+                    o["search"] = store.Int("search", 0); o["searches"] = SEARCH.Select(x => x[0]).ToList(); o["theme"] = store.Int("theme", 0); o["finger"] = guard.Finger; o["skip"] = store.Int("skip", 0); o["wall"] = store.Str("wall", ""); o["match"] = store.On("match", true); o["hd"] = pics.List(); o["getting"] = pics.Busy; o["ownwall"] = File.Exists(Path.Combine(store.Dir, "wall.jpg"));
                     o["threats"] = guard.ThreatCount; o["updated"] = Math.Min(store.Long("updated", 0), store.Long("threats", 0)); o["updating"] = guard.Updating; o["rules"] = guard.Engine == null ? 0 : guard.Engine.ruleCount; o["off"] = store.List("off"); o["hide"] = store.List("hide"); o["keep"] = store.List("keep"); break;
                 case "safety":
                     string v = ""; try { v = env == null ? "" : env.BrowserVersionString; } catch (Exception) { }
@@ -47,7 +47,7 @@ namespace QuietOwl {
                 case "update": o["busy"] = upd.Busy; o["ready"] = upd.Ready; o["next"] = upd.Version; o["notes"] = upd.Notes; o["date"] = upd.Date; o["auto"] = store.On("autoupdate", true); o["due"] = store.Long("upd.since", Store.Now) + Updater.WAIT; o["checked"] = store.Long("upd.checked", 0); break;
                 case "support": o["mail"] = MAIL; break;
                 default:
-                    o["page"] = "home"; o["sites"] = store.Sites().Select(x => new { x.url, x.title, host = Hosts.site(Hosts.of(x.url)) }).ToList(); o["week"] = store.Week(); o["wall"] = store.Str("wall", ""); string w = store.Str("w.url", null);
+                    o["page"] = "home"; o["sites"] = store.Sites().Select(x => new { x.url, x.title, host = Hosts.site(Hosts.of(x.url)) }).ToList(); o["week"] = store.Week(); o["wall"] = store.Str("wall", ""); string[] mood = store.Str("wall.mood", "").Split(' '); o["pale"] = mood.Length == 4 && int.Parse(mood[3]) >= 50; string w = store.Str("w.url", null);
                     if (!priv && w != null) o["cont"] = new { url = w, title = store.Str("w.title", ""), pos = Convert.ToDouble(store.Get("w.pos") ?? 0), len = Convert.ToDouble(store.Get("w.len") ?? 0), host = Ui.Short(Hosts.of(w)) };
                     if (!priv) o["later"] = store.Later.Take(4).Select(Row).ToList(); break;
             }
@@ -75,6 +75,7 @@ namespace QuietOwl {
                 case "hist.remove": store.Forget(url); again(); break;
                 case "mark.remove": store.Unmark(url); again(); top.Invalidate(); break;
                 case "mark.save": { string u = Typed(s("address") ?? ""); if (u != null) store.SetMark(url, u, s("name") ?? "", s("folder") ?? ""); again(); break; }
+                case "wall": PickWall(s("id") ?? "", again); break;
                 case "set": SetFromPage(s("key"), m.ContainsKey("value") ? m["value"] : null); again(); break;
                 case "focus.start": { int min; if (int.TryParse(s("value"), out min)) FocusStart(min); again(); break; }
                 case "focus.stop": FocusStop(); again(); break;
@@ -91,16 +92,20 @@ namespace QuietOwl {
                 case "hist.clear": ClearHistory(again); break;
                 case "backup": using (var d = new SaveFileDialog { FileName = "Quiet Owl backup.json", Filter = "Quiet Owl backup|*.json" }) if (d.ShowDialog(this) == DialogResult.OK) try { File.WriteAllText(d.FileName, store.Backup(), new UTF8Encoding(false)); Tell("Backup saved", null, null); } catch (Exception) { Tell("The backup could not be saved there", null, null); } break;
                 case "bring": using (var d = new OpenFileDialog { Filter = "Quiet Owl backup|*.json|All files|*.*" }) if (d.ShowDialog(this) == DialogResult.OK) try { int n = store.Restore(File.ReadAllText(d.FileName)); guard.Apply(); again(); Tell(n == 0 ? "Nothing new to add" : n + " sites and bookmarks added", null, null); } catch (Exception) { Tell("This file is not a Quiet Owl backup", null, null); } break;
-                case "photo": using (var d = new OpenFileDialog { Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp" }) if (d.ShowDialog(this) == DialogResult.OK) try { using (var i = System.Drawing.Image.FromFile(d.FileName)) { double k = Math.Min(1, 2560.0 / Math.Max(i.Width, i.Height)); using (var b = new System.Drawing.Bitmap(i, new System.Drawing.Size((int)(i.Width * k), (int)(i.Height * k)))) b.Save(Path.Combine(store.Dir, "wall.jpg"), System.Drawing.Imaging.ImageFormat.Jpeg); } store.Set("wall", "own"); again(); } catch (Exception) { Tell("That picture could not be used", null, null); } break;
+                case "photo": using (var d = new OpenFileDialog { Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp" }) if (d.ShowDialog(this) == DialogResult.OK) try { using (var i = System.Drawing.Image.FromFile(d.FileName)) { double k = Math.Min(1, 2560.0 / Math.Max(i.Width, i.Height)); using (var b = new System.Drawing.Bitmap(i, new System.Drawing.Size((int)(i.Width * k), (int)(i.Height * k)))) b.Save(Path.Combine(store.Dir, "wall.jpg"), System.Drawing.Imaging.ImageFormat.Jpeg); } Wall("own"); } catch (Exception) { Tell("That picture could not be used", null, null); } break;
                 case "default": MakeDefault(); break;
                 case "mail": Mail(s("subject") ?? "Quiet Owl", "\r\n\r\nQuiet Owl for Windows " + VERSION); break;
             }
         }
+        static Dictionary<string, string> PageColors() {
+            Func<int, int, double, string> f = (dark, light, s) => Css(System.Drawing.Color.FromArgb(Look.Tone(Ui.Hue, s, Ui.Light ? light : dark))); double n = Ui.Light ? .22 : .16;
+            return new Dictionary<string, string> { { "bg", f(0x151617, 0xF3F3F1, n) }, { "card", f(0x1F2122, 0xFFFFFF, n) }, { "field", f(0x2A2D2E, 0xEAEAE7, n) }, { "line", f(0x34383A, 0xDDDEDB, n) }, { "hover", f(0x262A2B, 0xF0F0ED, n) }, { "ink", Css(Ui.INK) }, { "amber", Css(Ui.ACCENT) }, { "on", Css(Ui.ON_ACCENT) }, { "mark", Css(Ui.MARK) } };
+        }
         void SetFromPage(string k, object v) {
-            if (v is bool && new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "forget", "marksbar", "autoupdate", "report" }.Contains(k)) store.Set(k, v);
+            if (v is bool && new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "forget", "marksbar", "autoupdate", "report", "match" }.Contains(k)) store.Set(k, v);
             else if (v is int && new[] { "search", "theme", "finger", "skip" }.Contains(k)) store.Set(k, v);
-            else if (k == "wall" && v is string && System.Text.RegularExpressions.Regex.IsMatch((string)v, "^[a-z]*$")) store.Set(k, v); else return;
-            if (k == "marksbar") Arrange(); if (k == "theme") Restyle(); guard.Apply();
+            else return;
+            if (k == "marksbar") Arrange(); if (k == "theme" || k == "match") { Restyle(); Own_(); } guard.Apply();
             if (k == "smartscreen" || k == "passwords" || k == "finger") foreach (Tab t in tabs) if (t.Core != null) { t.Core.Settings.IsReputationCheckingRequired = store.On("smartscreen", true); t.Core.Settings.IsPasswordAutosaveEnabled = !t.Priv && store.On("passwords", true); t.Core.Profile.PreferredTrackingPreventionLevel = guard.Finger == 2 ? CoreWebView2TrackingPreventionLevel.Strict : CoreWebView2TrackingPreventionLevel.Balanced; }
             if (k == "history" && Equals(v, false)) store.Set("w.url", null);
         }

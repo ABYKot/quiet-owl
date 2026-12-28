@@ -16,7 +16,7 @@ using QuietOwl.Core;
 namespace QuietOwl {
     /** The browser window. */
     sealed partial class MainForm : Form, TopBar.IHost {
-        public const string VERSION = "1.3";
+        public const string VERSION = "1.4";
         public readonly Store store; public readonly Guard guard; readonly string data;
         readonly TopBar top; VideoStrip strip; OverVideo overlay; readonly VideoState video = new VideoState(); readonly Notice notice = new Notice(); readonly Suggest suggest = new Suggest(); readonly Panel blank = new Panel();
         readonly List<Tab> tabs = new List<Tab>(); readonly List<string> closed = new List<string>(); Tab cur; CoreWebView2Environment env; string script; Task ready;
@@ -24,7 +24,7 @@ namespace QuietOwl {
         bool full, wasMax; Rectangle before; internal Action<string> Log = s => { };
 
         public MainForm(Store s, string dataDir, bool noEngine) {
-            store = s; data = dataDir; fake = noEngine; guard = new Guard(dataDir, s);
+            store = s; data = dataDir; fake = noEngine; guard = new Guard(dataDir, s); pics = new Pictures(s, dataDir); WallMood();
             Ui.Theme(s);
             AutoScaleMode = AutoScaleMode.None; Text = "Quiet Owl"; BackColor = Ui.CARD; KeyPreview = true; MinimumSize = new Size(480, 360); StartPosition = FormStartPosition.Manual;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { /* default icon */ }

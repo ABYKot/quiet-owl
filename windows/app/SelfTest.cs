@@ -56,6 +56,19 @@ namespace QuietOwl {
                     }
                     if (!run("base")) { plainOk.Add("site.test"); plainOk.Add("third.test"); Load(t, a); await until(() => t.Url == a && !t.Loading, 8000); }
                     if (run("new")) { await TestNew(t, a, dir, ok, until, js); t = cur; } if (run("float")) { await TestFloat(t, a, dir, ok, until, js); t = cur; }
+                    if (run("look")) {
+                        // colours: same brightness as the standard ones for every hue, so text stays readable
+                        double worst = 0; foreach (int like in new[] { 0x101112, 0x1F2122, 0x34383A, 0xF4B544, 0x2A1B00, 0x7A5200, 0xE6E6E3, 0xF9F9F8 }) for (int h = 0; h < 360; h += 15) worst = Math.Max(worst, Math.Abs((Look.Lum(Look.Tone(h, .82, like)) + .05) / (Look.Lum(like) + .05) - 1)); ok("wallpaper colours keep their brightness", worst < .04, worst.ToString("0.000"));
+                        store.Set("theme", 0); string all = "";
+                        foreach (string w in new[] { "train", "dusk", "pines", "dunes", "sea" }) { Wall(w); all += w + " " + Ui.Hue + (Ui.Light ? " light " : " dark ") + Css(Ui.ACCENT) + "; "; if (w == "dusk" || w == "pines" || w == "sea") { Page("home", false); await until(() => t.Url.EndsWith("home") && !t.Loading, 5000); await Task.Delay(700); await Pic(dir, "22 " + w); } }
+                        ok("colours follow the wallpaper", Ui.Hue >= 0, all); Page("settings", false); await until(() => t.Url.EndsWith("settings") && !t.Loading, 5000); await Task.Delay(600); ok("pages use them too", (await js("getComputedStyle(document.documentElement).getPropertyValue('--amber')")).Contains(Css(Ui.ACCENT)), null);
+                        await js("document.querySelector('.walls').scrollIntoView({block:'center'})"); await Task.Delay(300); await Pic(dir, "23 chooser");
+                        await js("document.querySelector('[data-set=match]').click()"); ok("matching can be turned off", await until(() => Ui.Hue < 0, 4000), null); store.Set("match", null); Wall(null); ok("no wallpaper, standard colours", Css(Ui.ACCENT) == "#f4b544", Css(Ui.ACCENT));
+                        // free pictures: fetched from a stand-in server, and refused when they are not the promised file
+                        if (pics.All.Count > 0) {
+                            var p = pics.All[0]; string real = pics.Base, sum = p.sum; pics.Base = a + "wall-"; p.sum = "00"; PickWall(p.id, () => { }); await until(() => pics.Busy == null, 8000); await Task.Delay(300); ok("a wrong picture is refused", pics.Find(p.id) == null && store.Str("wall", "") == "", null); p.sum = sum; pics.Base = real;
+                        }
+                    }
                     if (run("web")) {
                     Load(t, "https://hdfcbannk.com/"); ok("fake site", await until(() => t.WarnKind == Warning.FAKE && t.WarnUrl != null, 8000), t.WarnReal);
                     string evil = Engine.text(File.OpenRead(Path.Combine(data, "threats", "tif.txt"))).Split('\n').First(x => x.Length > 5 && x[0] != '#').Trim(); Load(t, "https://" + evil + "/"); ok("dangerous site", await until(() => t.WarnKind == Warning.DANGER && t.WarnUrl != null, 8000), evil);

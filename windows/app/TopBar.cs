@@ -111,7 +111,7 @@ namespace QuietOwl {
                 Ui.Icon(g, "shield", new RectangleF(s.X, s.Y, Ui.Dp(32), s.Height), 18 * Ui.S, t.Off ? Ui.MUTED : Ui.INK);
                 Ui.Text(g, t.Off ? "off" : t.Blocked > 999 ? "999+" : "" + t.Blocked, Ui.Font(12.5f, true), t.Off ? Ui.MUTED : Ui.INK, new Rectangle(s.X + Ui.Dp(27), s.Y, s.Width - Ui.Dp(27), s.Height), TextFormatFlags.Left | TextFormatFlags.NoPadding);
                 Button(g, "star", Star, "star", 18, host.Marked ? Ui.INK : Ui.MUTED);
-            } else Ui.Icon(g, t != null && t.Priv ? "private" : "mark", new RectangleF(p.X + Ui.Dp(6), p.Y, Ui.Dp(28), p.Height), 20 * Ui.S, Ui.Light ? Color.FromArgb(0xD9, 0x8E, 0x12) : Ui.ACCENT);
+            } else Ui.Icon(g, t != null && t.Priv ? "private" : "mark", new RectangleF(p.X + Ui.Dp(6), p.Y, Ui.Dp(28), p.Height), 20 * Ui.S, Ui.MARK);
             if (Box.Text == "" && !Box.Focused) Ui.Text(g, t != null && t.Priv ? "Search or enter a site privately" : "Search or enter a site", Ui.Font(14, false), Ui.MUTED, new Rectangle(Box.Left - Ui.Dp(2), p.Y, Box.Width, p.Height), TextFormatFlags.Left | TextFormatFlags.NoPadding);
             if (Box.Visible != (Box.Text != "" || Box.Focused)) BeginInvoke((Action)(() => { Box.Visible = Box.Text != "" || Box.Focused; }));
             if (t != null && t.Loading && !t.Own) { int w = Width / 4, x = (int)((Width + w) * Spin) - w; using (var b = new SolidBrush(Ui.ACCENT)) g.FillRectangle(b, x, Height - Ui.Dp(2), w, Ui.Dp(2)); }
@@ -143,7 +143,7 @@ namespace QuietOwl {
             var cl = CloseR(r, i);
             if (!(tiny && cur)) {
                 if (t.Priv) Ui.Icon(g, "private", ic, 18 * Ui.S, Ui.INK);
-                else if (t.Own) Ui.Icon(g, "mark", ic, 18 * Ui.S, Ui.Light ? Color.FromArgb(0xD9, 0x8E, 0x12) : Ui.ACCENT);
+                else if (t.Own) Ui.Icon(g, "mark", ic, 18 * Ui.S, Ui.MARK);
                 else if (t.Icon != null) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(t.Icon, ic); }
                 else { string n = Ui.Short(t.ShownHost); Ui.Fill(g, Ui.Tile(n), ic, Ui.Dp(4)); if (n != "") Ui.Text(g, n.Substring(0, 1).ToUpperInvariant(), Ui.Font(10, true), Color.White, ic, TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding); }
             }
