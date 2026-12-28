@@ -15,7 +15,7 @@ import android.widget.TextView;
  * cannot be seen by the site. Pages report their video here and collect commands in return.
  */
 final class VideoBar {
-    interface Host { int mode(); void setMode(int m); void refused(); void exitFull(); void pip(); void sleep(); String title(); }
+    interface Host { int mode(); void setMode(int m); void refused(); void exitFull(); void pip(); void sleep(); String title(); boolean ownSkip(boolean learned); }
 
     final LinearLayout strip;          // under the page
     final FrameLayout over;            // on top of a fullscreen video
@@ -31,7 +31,7 @@ final class VideoBar {
     private String frame = "";
     private long seen, area;
     private int fails = -1;
-    private boolean paused, live, builtin;
+    private boolean paused, live, builtin, learned;
     float pos, start, end, rate = 1;
     final float[] place = new float[4];
     volatile float[] outer;            // the page's largest embedded player, for videos inside frames
@@ -171,7 +171,7 @@ final class VideoBar {
             if (!id.equals(frame)) { frame = id; fails = -1; out.setLength(0); }
             seen = t;
             area = a; paused = stopped; pos = Float.parseFloat(p[2]); start = Float.parseFloat(p[3]); end = Float.parseFloat(p[4]);
-            live = p[5].equals("1"); rate = Float.parseFloat(p[6]); builtin = p[7].equals("1");
+            live = p[5].equals("1"); rate = Float.parseFloat(p[6]); builtin = !p[7].equals("0"); learned = p[7].equals("2");
             int f = Integer.parseInt(p[8]);
             for (int i = 0; i < 4; i++) place[i] = p.length > 12 ? Float.parseFloat(p[9 + i]) : 0;
             if (fails >= 0 && f > fails) App.me.ui.post(new Runnable() { public void run() { host.refused(); } });
@@ -200,7 +200,8 @@ final class VideoBar {
     void update() {
         int m = host.mode();
         long t = System.currentTimeMillis();
-        boolean want = active() && (m == 1 || m == 0 && !builtin);
+        boolean want = active() && (m == 1 || m == 0 && !builtin && !host.ownSkip(false));
+        if (learned && m == 0 && active()) { learned = false; host.ownSkip(true); }
         strip.setVisibility(want && !full ? View.VISIBLE : View.GONE);
         over.setVisibility(want && full && !small && t > quietUntil && (dragging || t - wake < 3500) ? View.VISIBLE : View.GONE);
         if (!want) return;

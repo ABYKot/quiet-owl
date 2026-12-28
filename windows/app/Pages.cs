@@ -33,11 +33,11 @@ namespace QuietOwl {
             var o = new Dictionary<string, object> { { "page", page }, { "light", Ui.Light }, { "priv", priv }, { "version", VERSION }, { "colors", Ui.Hue < 0 ? null : PageColors() } };
             switch (page) {
                 case "history": o["rows"] = (string.IsNullOrEmpty(q) ? store.History.Take(400) : store.Find(q, 400)).Select(Row).ToList(); o["on"] = store.On("history", true); break;
-                case "bookmarks": o["rows"] = store.Marks.Select(Row).ToList(); break;
+                case "bookmarks": o["rows"] = store.Marks.Select(i => new { i.url, title = i.title == "" ? Ui.Short(Hosts.of(i.url)) : i.title, bare = i.title == "", host = Ui.Short(Hosts.of(i.url)), i.folder }).ToList(); break;
                 case "later": o["rows"] = store.Later.Select(Row).ToList(); break;
                 case "settings":
                     foreach (string k in new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "marksbar", "autoupdate", "report" }) o[k] = store.On(k, true); o["forget"] = store.On("forget", false);
-                    o["search"] = store.Int("search", 0); o["searches"] = SEARCH.Select(x => x[0]).ToList(); o["theme"] = store.Int("theme", 0); o["finger"] = guard.Finger; o["skip"] = store.Int("skip", 0); o["motion"] = store.Int("motion", -1); o["sky"] = store.Int("sky", 1); o["wall"] = store.Str("wall", ""); o["match"] = store.On("match", true); o["hd"] = pics.List(); o["getting"] = pics.Busy; o["ownwall"] = OwnStamp();
+                    o["search"] = store.Int("search", 0); o["searches"] = SEARCH.Select(x => x[0]).ToList(); o["theme"] = store.Int("theme", 0); o["finger"] = guard.Finger; o["skip"] = store.Int("skip", 0); o["text"] = TextSize; o["tl"] = Array.FindIndex(LANGS, x => x[0] == Lang); o["langs"] = LANGS.Select(x => x[1]).ToList(); o["motion"] = store.Int("motion", -1); o["sky"] = store.Int("sky", 1); o["wall"] = store.Str("wall", ""); o["match"] = store.On("match", true); o["hd"] = pics.List(); o["getting"] = pics.Busy; o["ownwall"] = OwnStamp();
                     o["threats"] = guard.ThreatCount; o["updated"] = Math.Min(store.Long("updated", 0), store.Long("threats", 0)); o["updating"] = guard.Updating; o["rules"] = guard.Engine == null ? 0 : guard.Engine.ruleCount; o["off"] = store.List("off"); o["hide"] = store.List("hide"); o["keep"] = store.List("keep"); break;
                 case "safety":
                     string v = ""; try { v = env == null ? "" : env.BrowserVersionString; } catch (Exception) { }
@@ -106,6 +106,8 @@ namespace QuietOwl {
         }
         void SetFromPage(string k, object v) {
             if (v is bool && new[] { "restore", "guard", "https", "links", "history", "passwords", "smartscreen", "forget", "marksbar", "autoupdate", "report", "match" }.Contains(k)) store.Set(k, v);
+            else if (k == "text" && v is int) { Resize_((int)v); return; }
+            else if (k == "tl" && v is int && (int)v >= 0 && (int)v < LANGS.Length) { store.Set("tl", LANGS[(int)v][0]); return; }
             else if (v is int && new[] { "search", "theme", "finger", "skip", "motion", "sky" }.Contains(k)) store.Set(k, v);
             else return;
             if (k == "marksbar") Arrange(); if (k == "theme" || k == "match") { Restyle(); Own_(); } guard.Apply();
@@ -114,13 +116,13 @@ namespace QuietOwl {
         }
         async void ClearHistory(Action again) {
             if (MessageBox.Show(this, "Clear all history? Every page in this list is removed, and so is the Continue watching card. You stay signed in to sites. Your bookmarks and Watch later list stay.", "Clear all history", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
-            store.Forget(null); store.Set("w.url", null); closed.Clear(); ForgetIcons(); again();
+            store.Forget(null); store.Set("w.url", null); store.Set("ownskip", null); closed.Clear(); ForgetIcons(); again();
             Tab any = tabs.FirstOrDefault(x => !x.Priv && x.Core != null); if (any != null) try { await any.Core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.BrowsingHistory); } catch (Exception) { /* the tab was closed */ }
             Tell("History cleared", null, null);
         }
         async void Clear_(Tab t, Action again) {
             if (MessageBox.Show(this, "Clear history, cookies and saved page data? You will be signed out of sites in Quiet Owl. Your sites, bookmarks, passwords and Watch later list stay.", "Clear browsing data", MessageBoxButtons.OKCancel) != DialogResult.OK) return;
-            store.Forget(null); store.Set("w.url", null); closed.Clear(); raw.Clear(); asked.Clear(); try { Directory.Delete(Path.Combine(store.Dir, "icons"), true); } catch (IOException) { }
+            store.Forget(null); store.Set("w.url", null); store.Set("ownskip", null); closed.Clear(); raw.Clear(); asked.Clear(); try { Directory.Delete(Path.Combine(store.Dir, "icons"), true); } catch (IOException) { }
             Tab any = tabs.FirstOrDefault(x => !x.Priv && x.Core != null); if (any != null) await any.Core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllSite | CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.BrowsingHistory | CoreWebView2BrowsingDataKinds.DownloadHistory);
             Tell("Browsing data cleared", null, null); again();
         }

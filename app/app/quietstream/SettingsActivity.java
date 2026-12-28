@@ -13,6 +13,7 @@ import android.widget.CompoundButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
+import android.widget.TextView;
 import android.widget.Toast;
 import app.quietstream.core.Versions;
 import java.util.Date;
@@ -21,7 +22,9 @@ import java.util.Set;
 public class SettingsActivity extends Activity {
     static final String[] SKIP = {"Automatic: only when the site has none", "Always show", "Never show"};
     private App app;
-    private LinearLayout l;
+    private LinearLayout l, all;
+    private android.widget.EditText find;
+    private TextView none;
     private boolean updating;
 
     @Override protected void onCreate(Bundle b) {
@@ -33,9 +36,36 @@ public class SettingsActivity extends Activity {
         s.setBackgroundColor(Ui.BG);
         s.setFitsSystemWindows(true);
         l = Ui.column(this);
+        all = Ui.column(this);
         int p = Ui.dp(this, 20);
-        l.setPadding(p, p, p, p);
-        s.addView(l);
+        all.setPadding(p, p, p, p);
+        all.addView(Ui.weight(Ui.text(this, "Settings", 26, Ui.TEXT), 600));
+        find = new android.widget.EditText(this);
+        find.setSingleLine();
+        find.setHint("Search settings");
+        find.setTextSize(16);
+        find.setTextColor(Ui.TEXT);
+        find.setHintTextColor(Ui.MUTED);
+        find.setTypeface(Ui.face(400));
+        find.setBackground(Ui.box(this, Ui.FIELD, 24));
+        find.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
+        find.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        find.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence x, int i, int j, int k) { }
+            public void onTextChanged(CharSequence x, int i, int j, int k) { }
+            public void afterTextChanged(android.text.Editable e) { sift(); }
+        });
+        LinearLayout.LayoutParams fp = Ui.wide(this, 16);
+        fp.height = Ui.dp(this, 48);
+        all.addView(find, fp);
+        none = Ui.text(this, "No setting matches", 15, Ui.MUTED);
+        none.setPadding(0, Ui.dp(this, 32), 0, 0);
+        none.setGravity(android.view.Gravity.CENTER);
+        none.setVisibility(View.GONE);
+        all.addView(none, Ui.wide(this, 0));
+        all.addView(l, Ui.wide(this, 0));
+        all.setFocusableInTouchMode(true);      // so the keyboard waits until the search is tapped
+        s.addView(all);
         setContentView(s);
         if (b == null && getIntent().getBooleanExtra("photo", false)) photo();
     }
@@ -43,7 +73,33 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); draw(); }
 
-    private void head(String s) { l.addView(Ui.text(this, s, 14, Ui.INK), Ui.wide(this, 24)); }
+    private void head(String s) { TextView t = Ui.text(this, s, 14, Ui.INK); t.setTag("head"); l.addView(t, Ui.wide(this, 24)); }
+
+    /** Other words people look for, by the name of the setting. */
+    private static final String[][] ALSO = {{"Text size", "zoom font bigger smaller magnify"}, {"Theme", "dark light night mode colour color"}, {"10-second skip buttons", "video controls bar player forward back youtube"}, {"Translate pages to", "translation language"},
+            {"Home wallpaper", "background picture image photo"}, {"Search with", "google engine"}, {"Forget sites", "cookies sign out"}, {"Clear browsing data", "delete cookies cache history"}, {"App lock", "password fingerprint pin"}, {"Fingerprint protection", "tracking privacy"},
+            {"Restore a backup", "import"}, {"Save a backup", "export"}, {"Update filters", "ads lists"}, {"Check for a new version", "update upgrade"}, {"Reopen tabs", "startup start session"}, {"Site permissions", "camera microphone location"}};
+    private static void words(View v, StringBuilder b) { if (v instanceof TextView) b.append(((TextView) v).getText()).append(' '); else if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) words(((android.view.ViewGroup) v).getChildAt(i), b); }
+    private static boolean holds(String s, String[] w) { for (String x : w) if (!s.contains(x)) return false; return true; }
+
+    /** Shows only the settings that hold every word. A section's name brings its whole section. */
+    private void sift() {
+        String[] w = find.getText().toString().toLowerCase().trim().split("\\s+");
+        View head = null;
+        boolean whole = false, any = false;
+        for (int i = 0; i < l.getChildCount(); i++) {
+            View v = l.getChildAt(i);
+            StringBuilder b = new StringBuilder();
+            words(v, b);
+            String s = b.toString();
+            if ("head".equals(v.getTag())) { head = v; whole = holds(s.toLowerCase(), w); v.setVisibility(View.GONE); continue; }
+            for (String[] x : ALSO) if (s.startsWith(x[0])) s += x[1];
+            boolean on = whole || holds(s.toLowerCase(), w);
+            v.setVisibility(on ? View.VISIBLE : View.GONE);
+            if (on) { any = true; if (head != null) head.setVisibility(View.VISIBLE); }
+        }
+        none.setVisibility(any ? View.GONE : View.VISIBLE);
+    }
 
     private void row(String name, String sub, View.OnClickListener c) {
         LinearLayout r = Ui.column(this);
@@ -80,7 +136,6 @@ public class SettingsActivity extends Activity {
 
     private void draw() {
         l.removeAllViews();
-        l.addView(Ui.weight(Ui.text(this, "Settings", 26, Ui.TEXT), 600));
         head("Browser");
         row("Make this the default browser", "Opens Android's default apps screen", new View.OnClickListener() { public void onClick(View v) {
             try { startActivity(new Intent("android.settings.MANAGE_DEFAULT_APPS_SETTINGS")); } catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
@@ -94,10 +149,11 @@ public class SettingsActivity extends Activity {
         head("Appearance");
         row("Theme", Ui.THEMES[app.prefs().getInt("theme", 0)], new View.OnClickListener() { public void onClick(View v) { pick("Theme", Ui.THEMES, "theme"); } });
 
-        row("Text size", App.ZOOMS[app.prefs().getInt("zoom", 1)], new View.OnClickListener() { public void onClick(View v) {
-            new Ui.Ask(SettingsActivity.this).setTitle("Text size").setSingleChoiceItems(App.ZOOMS, app.prefs().getInt("zoom", 1), new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int i) { app.prefs().edit().putInt("zoom", i).apply(); d.dismiss(); draw(); } }).show();
-        } });
+        LinearLayout z = Ui.column(this);
+        z.setPadding(0, Ui.dp(this, 10), 0, 0);
+        z.addView(Ui.text(this, "Text size", 16, Ui.TEXT));
+        z.addView(Ui.sizer(this, app, new Runnable() { public void run() { } }));
+        l.addView(z);
         row("Translate pages to", App.LANGS[app.prefs().getInt("tl", 0)], new View.OnClickListener() { public void onClick(View v) { pick("Translate pages to", App.LANGS, "tl"); } });
 
         row("Home wallpaper", Walls.name(), new View.OnClickListener() { public void onClick(View v) {
@@ -190,6 +246,7 @@ public class SettingsActivity extends Activity {
             } });
         } });
         row("Quiet Owl " + App.VERSION, (app.engine == null ? "" : app.engine.ruleCount + " filter rules. ") + "Uses uBlock Origin filters and scripts (GPLv3) and EasyList (GPLv3 / CC BY-SA 3.0). Reader view by Mozilla Readability and QR reading by ZXing (Apache 2.0). Font: Instrument Sans (OFL). This app is free software under GPLv3.", null);
+        sift();
     }
 
     @Override protected void onActivityResult(final int q, int r, final Intent d) {

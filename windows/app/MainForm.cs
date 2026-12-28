@@ -16,7 +16,7 @@ using QuietOwl.Core;
 namespace QuietOwl {
     /** The browser window. */
     sealed partial class MainForm : Form, TopBar.IHost {
-        public const string VERSION = "1.5.1"; internal string EngineArgs = "";
+        public const string VERSION = "1.6"; internal string EngineArgs = "";
         public readonly Store store; public readonly Guard guard; readonly string data;
         readonly TopBar top; VideoStrip strip; OverVideo overlay; readonly VideoState video = new VideoState(); readonly Notice notice = new Notice(); readonly Suggest suggest = new Suggest(); readonly Panel blank = new Panel();
         readonly List<Tab> tabs = new List<Tab>(); readonly List<string> closed = new List<string>(); Tab cur; CoreWebView2Environment env; string script; Task ready;
@@ -87,7 +87,7 @@ namespace QuietOwl {
             var o = env.CreateCoreWebView2ControllerOptions();
             o.ProfileName = t.Priv ? "Private" : "Default"; o.IsInPrivateModeEnabled = t.Priv;
             await w.EnsureCoreWebView2Async(env, o);
-            await ready; if (guard.Engine != null && script == null) script = guard.Script();
+            w.ZoomFactor = TextSize / 100.0; await ready; if (guard.Engine != null && script == null) script = guard.Script();
             if (t.Closed || guard.Engine == null) { if (!w.IsDisposed) w.Dispose(); return null; }
             var c = w.CoreWebView2;
             var s = c.Settings;
@@ -266,7 +266,7 @@ namespace QuietOwl {
                 case "cap0": WindowState = FormWindowState.Minimized; break; case "cap2": Close(); break;
                 case "back": if (c != null && c.CanGoBack) c.GoBack(); break; case "forward": if (c != null && c.CanGoForward) c.GoForward(); break;
                 case "reload": if (c == null) break; if (t.Loading) c.Stop(); else if (t.WarnUrl != null) Load(t, t.WarnUrl); else c.Reload(); break;
-                case "home": Page("home", false); break; case "float": Float_(); break; case "timer": Page("focus", true); break; case "later": Page("later", true); break;
+                case "home": Page("home", false); break; case "float": Float_(); break; case "translate": TranslateMenu(); break; case "timer": Page("focus", true); break; case "later": Page("later", true); break;
                 case "download": if (c != null) { if (c.IsDefaultDownloadDialogOpen) c.CloseDefaultDownloadDialog(); else c.OpenDefaultDownloadDialog(); } break;
                 case "star": Star(); break; case "shield": ShieldMenu(); break; case "more": MainMenu(); break; case "focus": if (t != null && t.Web != null) t.Web.Focus(); break;
             }
@@ -276,12 +276,6 @@ namespace QuietOwl {
             string u = Tab.OWN + p; Tab have = tabs.FirstOrDefault(x => x.Url.StartsWith(u)); if (own && have != null) { Pick(have); return; }
             if (cur != null && cur.Core != null && (!own || cur.Own)) { Nav(cur, u); return; }
             Tab t = new Tab { Url = u, Priv = false }; tabs.Insert(cur == null ? tabs.Count : tabs.IndexOf(cur) + 1, t); Pick(t);
-        }
-        void Star() {
-            if (cur == null || cur.Own) return; string u = cur.Url;
-            if (store.Mark(u) != null) { Item i = store.Mark(u); store.Unmark(u); Tell("Bookmark removed", "Undo", () => { store.SetMark(null, i.url, i.title, i.folder); top.Invalidate(); }); }
-            else { store.SetMark(null, u, cur.Name, ""); Tell("Bookmark saved", "Edit", () => Page("bookmarks", true)); }
-            top.Invalidate();
         }
         void AddLater(string u, string title) {
             if (!u.StartsWith("http")) return; u = Tidy(u); bool here = cur != null && u == cur.Url && video.On && !video.Live;
@@ -323,10 +317,11 @@ namespace QuietOwl {
                 if (!t.Priv) MenuLook.Add(m.Items, "later", "Add to Watch later", null, () => AddLater(t.Url, t.Title));
                 if (video.On || sleepAt != 0 || sleepEnd) MenuLook.Add(m.Items, "moon", "Sleep timer", SleepText, SleepMenu);
                 MenuLook.Add(m.Items, "reader", "Reader view", "Ctrl+Shift+R", Read_);
+                MenuLook.Add(m.Items, "translate", "Translate this page", null, () => BeginInvoke((Action)TranslateMenu));
                 MenuLook.Add(m.Items, "search", "Find on page", "Ctrl+F", () => { t.Web.Focus(); SendKeys.Send("^f"); });
-                var z = MenuLook.Add(m.Items, "textsize", "Zoom", Math.Round(t.Web.ZoomFactor * 100) + "%", null); foreach (int p in new[] { 75, 90, 100, 110, 125, 150, 200 }) { int q = p; MenuLook.Add(z.DropDownItems, null, p + "%", null, () => t.Web.ZoomFactor = q / 100.0).Checked = Math.Abs(t.Web.ZoomFactor * 100 - p) < 1; } ((ToolStripDropDownMenu)z.DropDown).Renderer = new MenuLook();
+                var z = MenuLook.Add(m.Items, "textsize", "Zoom", Math.Round(t.Web.ZoomFactor * 100) + "%", null); foreach (int p in new[] { 75, 90, 100, 110, 125, 150, 200, TextSize }.Distinct().OrderBy(x => x)) { int q = p; MenuLook.Add(z.DropDownItems, null, p + "%", null, () => t.Web.ZoomFactor = q / 100.0).Checked = Math.Abs(t.Web.ZoomFactor * 100 - p) < 1; } ((ToolStripDropDownMenu)z.DropDown).Renderer = new MenuLook();
                 MenuLook.Add(m.Items, "home", "Add to home page", null, () => { var l = store.Sites(); if (!l.Any(x => x.url == t.Url)) l.Add(new Item { title = t.Name.Length > 24 ? t.Name.Substring(0, 24) : t.Name, url = t.Url }); store.SaveSites(l); Tell("Added to your sites", null, null); });
-                string site = Hosts.site(t.Top); int mode = store.Int("skip:" + site, store.Int("skip", 0)); var k = MenuLook.Add(m.Items, "skip", "Video controls", new[] { "Automatic", "Always", "Never" }[mode], null); for (int i = 0; i < 3; i++) { int q = i; MenuLook.Add(k.DropDownItems, null, new[] { "Automatic: when the site has none", "Always on this site", "Never on this site" }[i], null, () => store.Set("skip:" + site, q)).Checked = mode == i; } ((ToolStripDropDownMenu)k.DropDown).Renderer = new MenuLook();
+                string site = Hosts.site(t.Top); int mode = store.Int("skip:" + site, store.Int("skip", 0)); var k = MenuLook.Add(m.Items, "skip", "Video controls", new[] { "Automatic", "Always", "Never" }[mode], null); for (int i = 0; i < 3; i++) { int q = i; MenuLook.Add(k.DropDownItems, null, new[] { "Automatic: when the site has none", "Always on this site", "Never on this site" }[i], null, () => { store.Set("skip:" + site, q); store.Change("ownskip", site, false); }).Checked = mode == i; } ((ToolStripDropDownMenu)k.DropDown).Renderer = new MenuLook();
                 MenuLook.Add(m.Items, "save", "Print or save as PDF", "Ctrl+P", () => c.ShowPrintUI());
                 m.Items.Add(new ToolStripSeparator());
             }
@@ -379,12 +374,14 @@ namespace QuietOwl {
             store.Set("w.url", t.Url); store.Set("w.title", t.Name); store.Set("w.pos", video.Pos); store.Set("w.len", video.End);
         }
         bool hadVideo; public bool VideoHere { get { return video.On; } }
+        bool wasLoad;
         void Tick() {
             beat++;
-            if (cur != null && cur.Loading && !cur.Own) { top.Spin = (beat % 8) / 8f; top.Invalidate(); }
+            bool load = cur != null && cur.Loading && !cur.Own; if (load != wasLoad) { wasLoad = load; top.Invalidate(); }
             Watching(cur, video); if (flo != null) Watching(flo.T, flo.Video); Sleeping(); if (beat % 120 == 0) Doze(); if (beat % 4 == 0) { FocusTick(); if (video.On != hadVideo) { hadVideo = video.On; top.Invalidate(); } }
             int mode = cur == null || cur.Own ? 2 : store.Int("skip:" + Hosts.site(cur.Top), store.Int("skip", 0));
-            bool want = video.On && (mode == 1 || mode == 0 && !video.BuiltIn);
+            bool own = video.BuiltIn; if (mode == 0 && video.On && cur != null) { string vs = Hosts.site(cur.Top); if (store.List("ownskip").Contains(vs)) own = true; else if (video.Learned && !cur.Priv) store.Change("ownskip", vs, true); }
+            bool want = video.On && (mode == 1 || mode == 0 && !own);
             bool show = want && !full; if (strip.Visible != show) { strip.Visible = show; Arrange(); } if (show) strip.Tick();
             if (MousePosition != lastMouse) { lastMouse = MousePosition; moved = beat; }
             bool on = want && full && active && (beat - moved < 12 || overlay != null && overlay.Visible && overlay.Bounds.Contains(MousePosition));

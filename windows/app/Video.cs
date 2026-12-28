@@ -8,7 +8,7 @@ namespace QuietOwl {
     /** The video on the page in front, as its frames report it. */
     sealed class VideoState {
         string frame = ""; long seen, area; int fails = -1;
-        public bool Paused, Live, BuiltIn; public double Pos, Start, End, Rate = 1;
+        public bool Paused, Live, BuiltIn, Learned; public double Pos, Start, End, Rate = 1;
         public Action<string> Send = s => { };
         public Action Refused = () => { };
         static long T { get { return Environment.TickCount & int.MaxValue; } }
@@ -19,7 +19,7 @@ namespace QuietOwl {
                 string[] p = s.Split(' '); long a = long.Parse(p[0]); bool stopped = p[1] == "1"; Func<int, double> f = i => double.Parse(p[i], CultureInfo.InvariantCulture);
                 if (id != frame && t - seen < 1500 && !(Paused && !stopped) && (stopped || a <= area * 1.2)) return;
                 if (id != frame) { frame = id; fails = -1; }
-                seen = t; area = a; Paused = stopped; Pos = f(2); Start = f(3); End = f(4); Live = p[5] == "1"; Rate = f(6); BuiltIn = p[7] == "1"; Send = back;
+                seen = t; area = a; Paused = stopped; Pos = f(2); Start = f(3); End = f(4); Live = p[5] == "1"; Rate = f(6); BuiltIn = p[7] != "0"; Learned = p[7] == "2"; Send = back;
                 int n = int.Parse(p[8]); if (fails >= 0 && n > fails) Refused(); fails = n;
             } catch (Exception) { /* not our message */ }
         }

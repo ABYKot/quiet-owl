@@ -1,0 +1,54 @@
+#if SELFTEST
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using QuietOwl.Core;
+
+namespace QuietOwl {
+    sealed partial class MainForm {
+        /** Players with their own skipping, each hiding it in another way; "none" and "taken" have none that works. */
+        static string Player(string path) {
+            string k = path.Split('?').Last(), b = k == "hidden" ? "<div style='display:none'><button>Play</button><button aria-label='Forward 10 seconds'>x</button><button>Mute</button></div>"
+                : k == "number" ? "<div><button><svg width=20 height=20></svg><span>10</span></button><button>Play</button><button><span>10</span></button></div>"
+                : k == "flash" ? "<div class='ytp-seek-overlay' style='display:none'></div><button>Play</button>"
+                : k == "french" ? "<button aria-label='Avancer de 10 secondes'><svg width=20 height=20></svg></button>"
+                : k == "taken" ? "<button aria-label='Forward 10 seconds' style='display:none'>x</button><button>Play</button><button aria-label='0 minutes 10 seconds of 1 minute'>0:10</button><a href='#e5'>5</a><a href='#e10'>10</a>"
+                : "<button>Play</button><button>Mute</button>";
+            return "<title>player</title><body style='margin:0'><div id=p style='position:relative;width:800px'><video id=v src=/v.webm width=800 height=450 muted autoplay loop></video><div id=pad style='position:absolute;inset:0'></div><div style='position:absolute;left:0;bottom:0'>" + b + "</div></div><script>v.play();pad.onclick=()=>{if('" + k + "'=='learn')v.currentTime+=10}</script>";
+        }
+        /** The features new in 1.6. */
+        async Task TestSix(Tab t, string a, string dir, Action<string, bool, string> ok, Func<Func<bool>, int, Task<bool>> until, Func<string, Task<string>> js) {
+            // which players get our bar
+            foreach (string k in new[] { "hidden", "number", "flash", "french" }) { Load(t, a + "player?" + k); await until(() => t.Url.EndsWith(k) && !t.Loading, 8000); video.Reset(); bool on = await until(() => video.On, 8000); bool seen = false; for (int i = 0; i < 40; i++) { seen |= strip.Visible; await Task.Delay(100); } ok("own skipping recognised, " + k, on && !seen && video.BuiltIn, "video " + on + " bar shown " + seen); }
+            foreach (string k in new[] { "none", "taken" }) { Load(t, a + "player?" + k); await until(() => t.Url.EndsWith(k) && !t.Loading, 8000); video.Reset(); ok("our bar where there is none, " + k, await until(() => video.On && strip.Visible, 9000), "site has its own: " + video.BuiltIn); }
+            Load(t, a + "player?learn"); await until(() => t.Url.EndsWith("learn") && !t.Loading, 8000); video.Reset(); bool first = await until(() => strip.Visible, 9000); await js("v.currentTime=2"); await Task.Delay(1800); await Click("#pad"); await Task.Delay(1500); await Click("#pad"); ok("learns from what the player does", first && await until(() => !strip.Visible && store.List("ownskip").Contains("site.test"), 4000), "bar first " + first + " list " + string.Join(",", store.List("ownskip")) + " learned " + video.Learned); await Task.Delay(300);
+            Load(t, a + "player?none"); await until(() => t.Url.EndsWith("none") && !t.Loading, 8000); video.Reset(); await until(() => video.On, 8000); await Task.Delay(3000); ok("and remembers the site", video.On && !strip.Visible, null); store.Set("ownskip", null);
+            // bookmarks: a name, or only the icon
+            Load(t, a + "two"); await until(() => t.Url.EndsWith("/two") && !t.Loading, 8000); await Task.Delay(300); TopMost = true; Activate(); await Task.Delay(300); Do("star"); await until(() => pop != null && pop.Visible, 3000); await Task.Delay(500); ok("star opens the bookmark window", pop != null && pop.Name_.Text == "two" && store.Mark(a + "two") != null && (Form.ActiveForm == pop || Form.ActiveForm == null), pop == null ? "none" : pop.Name_.Text + " " + pop.Bounds + " active " + (Form.ActiveForm == pop)); if (pop != null) using (var b = new System.Drawing.Bitmap(pop.Width, pop.Height)) { pop.DrawToBitmap(b, new System.Drawing.Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(dir, "29 bookmark window.png")); } using (var b = new System.Drawing.Bitmap(Width, Height)) { using (var g = System.Drawing.Graphics.FromImage(b)) g.CopyFromScreen(Location, System.Drawing.Point.Empty, Size); b.Save(Path.Combine(dir, "30 bookmark.png")); }
+            if (pop != null) { pop.Name_.Text = "My page"; pop.Folder.Text = ""; pop.Close(); } await Task.Delay(300); ok("its own name", store.Mark(a + "two").title == "My page" && pop == null, null);
+            await Task.Delay(300); Do("star"); await until(() => pop != null, 3000); if (pop != null) { pop.Name_.Text = ""; pop.Close(); } await Task.Delay(300); ok("an empty name keeps only the icon", store.Mark(a + "two").title == "", null);
+            store.SetMark(null, "https://archive.org/", "", ""); store.SetMark(null, "https://www.youtube.com/", "YouTube", ""); store.SetMark(null, "https://example.com/r", "Recipe", "Reading"); await Task.Delay(400); await Pic(dir, "31 icon bookmarks");
+            marks.Open(a + "two", "bare"); ok("name can come back", store.Mark(a + "two").title == "two", store.Mark(a + "two").title); await Task.Delay(300); Do("star"); await until(() => pop != null, 3000); if (pop != null) { pop.Remove(); pop.Close(); } ok("remove", store.Mark(a + "two") == null, null); TopMost = false;
+            // settings
+            Page("settings", false); await until(() => cur.Url.EndsWith("settings"), 6000); await Task.Delay(1000); ok("settings", await js("document.querySelectorAll('.set').length") != "0", null); await Pic(dir, "32 settings");
+            Func<string, Task<string>> find = async w => { await js("(e=>{e.value='" + w + "';e.dispatchEvent(new Event('input',{bubbles:true}))})(document.querySelector('#q'))"); await Task.Delay(200); return await js("[...document.querySelectorAll('.set')].filter(x=>x.offsetParent).map(x=>x.innerText.split('\\n')[0]).join('; ')"); };
+            string f1 = await find("text size"), f2 = await find("cookies"), f3 = await find("dark"), f4 = await find("backup"), f5 = await find("qqqq"); string none = await js("String(!document.querySelector('#none').hidden)"); await find("wallpaper"); await Pic(dir, "33 settings search"); string f6 = await find("");
+            ok("search in settings", f1.Contains("Text size") && !f1.Contains("Theme") && f2.Contains("Clear browsing data") && f3.Contains("Theme") && f4.Contains("Save a backup") && f4.Contains("Restore a backup") && f5 == "" && none == "true" && f6.Contains("Tell me"), f1 + " | " + f2 + " | " + f3 + " | " + f4 + " | " + f5);
+            await js("(e=>{e.value=130;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))})(document.querySelector('#r-text'))"); await Task.Delay(700); ok("text size slider", TextSize == 130 && Math.Abs(cur.Web.ZoomFactor - 1.3) < .01 && await js("document.querySelector('output').textContent") == "130%", TextSize + " " + cur.Web.ZoomFactor); await Pic(dir, "34 large text");
+            Tab n = Open(a + "two", false, true); await until(() => n.Core != null && n.Url.EndsWith("/two") && !n.Loading, 10000); for (int i = 0; i < 10 && await n.Core.ExecuteScriptAsync("Math.round(devicePixelRatio*100/" + VideoState.Num(Ui.S) + ")") != "130"; i++) await Task.Delay(200); ok("new pages use it", Math.Abs(n.Web.ZoomFactor - 1.3) < .01 && await n.Core.ExecuteScriptAsync("Math.round(devicePixelRatio*100/" + VideoState.Num(Ui.S) + ")") == "130", n.Web.ZoomFactor + " " + await n.Core.ExecuteScriptAsync("devicePixelRatio")); Close(n); Resize_(100); await Task.Delay(500);
+            // home page
+            Page("home", false); await until(() => cur.Url.EndsWith("home"), 6000); await Task.Delay(1200); string at = await js("(r=>Math.round(r.left)+' '+Math.round(document.querySelector('.home').getBoundingClientRect().bottom-r.bottom))(document.querySelector('.week').getBoundingClientRect())"); ok("counter in the bottom left corner", at == "16 16", at); ok("real Sudoku Arena logo", await js("document.querySelector('.logo').naturalWidth") == "192", null); await Pic(dir, "35 home");
+            // translation
+            Func<string, string> o = Original; ok("finds the page behind a copy", o("https://en-m-wikipedia-org.translate.goog/wiki/Owl?a=1&_x_tr_sl=auto&_x_tr_tl=hi#x") == "https://en.m.wikipedia.org/wiki/Owl?a=1#x" && o("https://my--site-example-com.translate.goog/?_x_tr_sch=http&_x_tr_tl=hi") == "http://my-site.example.com/" && o("https://example.com/") == null, o("https://my--site-example-com.translate.goog/?_x_tr_sch=http&_x_tr_tl=hi"));
+            Do("translate"); await Task.Delay(200); ok("no menu without a page", !MenuLook.IsOpen, null);
+            Load(cur, "https://example.com/"); await until(() => cur.Url == "https://example.com/" && !cur.Loading, 15000); await Task.Delay(500); TopMost = true; Activate(); Do("translate"); await Task.Delay(500); ok("translate menu", MenuLook.IsOpen, null); await Pic(dir, "36 translate menu"); using (var b = new System.Drawing.Bitmap(Width, Height)) { using (var g = System.Drawing.Graphics.FromImage(b)) g.CopyFromScreen(Location, System.Drawing.Point.Empty, Size); b.Save(Path.Combine(dir, "36 translate menu.png")); } MenuLook.CloseOpen(); TopMost = false;
+            store.Set("tlok", true); TranslateTo("hi"); bool there = await until(() => Translated && !cur.Loading, 25000); string text = ""; for (int i = 0; i < 40; i++) { text = await cur.Core.ExecuteScriptAsync("document.body.innerText"); if (System.Text.RegularExpressions.Regex.IsMatch(text, "[\u0900-\u097F]")) break; await Task.Delay(500); }
+            if (text.Contains("Can't translate")) ok("NOT CHECKED: Google refused to translate this page just now", true, cur.Url); else ok("page in Hindi (needs internet)", there && System.Text.RegularExpressions.Regex.IsMatch(text, "[\u0900-\u097F]"), cur.Url + " " + text.Length); await Pic(dir, "37 translated"); ok("knows the original", Original(cur.Url) == "https://example.com/", Original(cur.Url)); ok("remembers the language", Lang == "hi", Lang);
+            // YouTube
+            Load(cur, "https://www.youtube.com/watch?v=aqz-KE-bpKQ"); await until(() => cur.Url.Contains("watch") && !cur.Loading, 25000); await Task.Delay(3000); if (!video.Playing) await Click("#movie_player video"); bool yt = await until(() => video.On, 12000), bar = false; for (int i = 0; i < 60; i++) { bar |= strip.Visible; await Task.Delay(100); } bool robot = !yt && (await cur.Core.ExecuteScriptAsync("document.body.innerText")).Contains("not a bot"); ok("no bar on YouTube (needs internet)", (yt || robot) && !bar, robot ? "NOT CHECKED: YouTube wants a sign-in here" : "video " + yt + " bar " + bar); await Pic(dir, "38 youtube");
+        }
+    }
+}
+#endif

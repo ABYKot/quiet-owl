@@ -81,10 +81,12 @@ namespace QuietOwl {
         public List<Item> Sites() {
             var l = new List<Item>();
             var have = Get("sites") as IEnumerable;
-            if (have == null) { foreach (string s in new[] { "Sudoku Arena\thttps://sudoku-arena.net/", "YouTube\thttps://www.youtube.com/", "Wikipedia\thttps://www.wikipedia.org/", "Internet Archive\thttps://archive.org/" }) l.Add(new Item { title = s.Split('\t')[0], url = s.Split('\t')[1] }); return l; }
+            if (have == null) { foreach (string s in new[] { "Sudoku Arena\thttps://sudoku-arena.net/", "YouTube\thttps://www.youtube.com/", "Internet Archive\thttps://archive.org/" }) l.Add(new Item { title = s.Split('\t')[0], url = s.Split('\t')[1] }); return l; }
             foreach (string s in List("sites")) { string[] a = s.Split('\t'); if (a.Length == 2) l.Add(new Item { title = a[0], url = a[1] }); }
             return l;
         }
+        /** Wikipedia was on the first home pages. It leaves once; anyone can add it back. */
+        public void Tidy16() { if (On("v16", false)) return; var l = Sites(); if (Get("sites") != null && l.RemoveAll(x => x.title == "Wikipedia" && x.url == "https://www.wikipedia.org/") > 0) SaveSites(l); Set("v16", true); }
         public void SaveSites(IEnumerable<Item> l) { SetList("sites", l.Select(x => x.title.Replace('\t', ' ') + "\t" + x.url)); }
         public bool Keeps(string host) { string s = Hosts.site(host); return List("keep").Contains(s) || Sites().Any(x => Hosts.site(Hosts.of(x.url)) == s); }
 
@@ -110,6 +112,7 @@ namespace QuietOwl {
         }
 
         // bookmarks and watch later
+        public Item Seen(string url) { lock (gate) return History.Find(x => x.url == url); }
         public Item Mark(string url) { lock (gate) return Marks.Find(x => x.url == url); }
         public void SetMark(string old, string url, string title, string folder) { lock (gate) { Item i = Marks.Find(x => x.url == (old ?? url)); if (i == null) { i = new Item { t = Now }; Marks.Insert(0, i); } i.url = url; i.title = title; i.folder = folder ?? ""; dirty.Add("bookmarks"); } MarksChanged(); }
         public void OrderMarks(IEnumerable<Item> l) { lock (gate) { var n = l.Where(Marks.Contains).Distinct().ToList(); n.AddRange(Marks.Where(x => !n.Contains(x)).ToList()); Marks.Clear(); Marks.AddRange(n); dirty.Add("bookmarks"); } MarksChanged(); }

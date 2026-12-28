@@ -51,6 +51,7 @@ public class App extends Application implements Engine.Source {
         db = new Db(this);
         upgrade();
         upgrade5();
+        upgrade58();
         watchBackground();
         new Thread("qs-load") { public void run() { reload(); loadThreats(); ready.countDown(); } }.start();
     }
@@ -79,7 +80,7 @@ public class App extends Application implements Engine.Source {
         boolean old = !p.getAll().isEmpty();
         List<String[]> l = new ArrayList<String[]>();
         if (old) l = sites();
-        else for (String[] x : new String[][]{{"YouTube", "https://m.youtube.com/"}, {"Wikipedia", "https://www.wikipedia.org/"}, {"Internet Archive", "https://archive.org/"}}) l.add(x);
+        else for (String[] x : new String[][]{{"YouTube", "https://m.youtube.com/"}, {"Internet Archive", "https://archive.org/"}}) l.add(x);
         boolean have = false;
         for (String[] x : l) have |= x[1].contains("sudoku-arena.net");
         if (!have) l.add(new String[]{"Sudoku Arena", SupportActivity.ARENA});
@@ -114,7 +115,7 @@ public class App extends Application implements Engine.Source {
 
     /** "owner/name" on GitHub. Empty: no update check. */
     static final String REPO = "ayk-arena/quiet-owl";
-    static final String VERSION = "5.7";
+    static final String VERSION = "5.8";
     interface Found { void found(String version, String url); }
 
     void checkUpdate(final Found cb) {
@@ -142,8 +143,20 @@ public class App extends Application implements Engine.Source {
     File ownWall() { return new File(getFilesDir(), "wall.jpg"); }
 
     static final int[] ZOOM = {85, 100, 115, 130, 150};
-    static final String[] ZOOMS = {"Small", "Default", "Large", "Larger", "Largest"};
-    int zoom() { return ZOOM[Math.min(4, prefs().getInt("zoom", 1))]; }
+    static final int SMALL = 50, BIG = 200;
+    /** Text size in percent. Before 5.8 it was one of five steps. */
+    int zoom() { return Math.max(SMALL, Math.min(BIG, prefs().getInt("text", ZOOM[Math.max(0, Math.min(4, prefs().getInt("zoom", 1)))]))); }
+
+    /** Wikipedia was on the first home screens. It leaves once; anyone can add it back. */
+    private void upgrade58() {
+        SharedPreferences p = prefs();
+        if (p.contains("v58")) return;
+        List<String[]> l = sites();
+        boolean gone = false;
+        for (int i = l.size() - 1; i >= 0; i--) if (l.get(i)[0].equals("Wikipedia") && l.get(i)[1].equals("https://www.wikipedia.org/")) { l.remove(i); gone = true; }
+        if (gone) saveSites(l);
+        p.edit().putBoolean("v58", true).apply();
+    }
 
     /** Version 5: Sudoku Arena leads the sites. */
     private void upgrade5() {
@@ -155,8 +168,10 @@ public class App extends Application implements Engine.Source {
         p.edit().putBoolean("v5", true).apply();
     }
 
-    static final String[] LANG = {"", "en", "hi", "mr", "gu", "ta", "te", "kn", "ml", "bn", "pa", "ur", "es", "fr", "de"};
-    static final String[] LANGS = {"Phone language", "English", "Hindi", "Marathi", "Gujarati", "Tamil", "Telugu", "Kannada", "Malayalam", "Bengali", "Punjabi", "Urdu", "Spanish", "French", "German"};
+    static final String[] LANG = {"", "en", "hi", "mr", "gu", "ta", "te", "kn", "ml", "bn", "pa", "ur", "es", "fr", "de",
+            "af", "ar", "as", "bg", "zh-CN", "zh-TW", "hr", "cs", "da", "nl", "fil", "fi", "el", "iw", "hu", "id", "it", "ja", "ko", "ms", "ne", "no", "or", "fa", "pl", "pt", "ro", "ru", "sa", "sr", "sd", "si", "sw", "sv", "th", "tr", "uk", "vi", "zu"};
+    static final String[] LANGS = {"Phone language", "English", "Hindi", "Marathi", "Gujarati", "Tamil", "Telugu", "Kannada", "Malayalam", "Bengali", "Punjabi", "Urdu", "Spanish", "French", "German",
+            "Afrikaans", "Arabic", "Assamese", "Bulgarian", "Chinese (Simplified)", "Chinese (Traditional)", "Croatian", "Czech", "Danish", "Dutch", "Filipino", "Finnish", "Greek", "Hebrew", "Hungarian", "Indonesian", "Italian", "Japanese", "Korean", "Malay", "Nepali", "Norwegian", "Odia", "Persian", "Polish", "Portuguese", "Romanian", "Russian", "Sanskrit", "Serbian", "Sindhi", "Sinhala", "Swahili", "Swedish", "Thai", "Turkish", "Ukrainian", "Vietnamese", "Zulu"};
     String lang() { int i = prefs().getInt("tl", 0); return i == 0 ? java.util.Locale.getDefault().getLanguage() : LANG[i]; }
 
     private volatile Threats threats;
@@ -369,6 +384,7 @@ public class App extends Application implements Engine.Source {
     // the video to continue
     File still() { return new File(getFilesDir(), "still.jpg"); }
     void forgetWatching() {
+        prefs().edit().remove("ownskip").apply();      // which sites have their own skipping says which were watched
         prefs().edit().remove("w.url").remove("w.title").remove("w.pos").remove("w.end").remove("last").apply();
         still().delete();
         File[] f = new File(getFilesDir(), "icons").listFiles();

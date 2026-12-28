@@ -11,7 +11,7 @@ namespace QuietOwl {
         public interface IHost {
             IList<Tab> Tabs { get; } Tab Current { get; } bool Maximized { get; } bool Active { get; }
             void Pick(Tab t); void Close(Tab t); void NewTab(bool priv); void Moved(Tab t, int to); void TabMenu(Tab t, Point at);
-            void Do(string what); void Go(string typed); void Typing(string s); void Key(Keys k); bool Marked { get; } bool Floating { get; } bool VideoHere { get; } string FocusLeft { get; } bool InSplit(Tab t);
+            void Do(string what); void Go(string typed); void Typing(string s); void Key(Keys k); bool Marked { get; } bool Floating { get; } bool VideoHere { get; } bool Translated { get; } string FocusLeft { get; } bool InSplit(Tab t);
         }
         public const float TABS = 42, BAR = 48;
         readonly IHost host;
@@ -19,7 +19,7 @@ namespace QuietOwl {
         readonly ToolTip tip = new ToolTip { InitialDelay = 500 };
         string over = "", tipFor = "", pressed = "";
         Tab drag; int dragX; bool dragging;
-        public bool Busy; public float Spin;
+        public bool Busy;
 
         public TopBar(IHost h) {
             host = h;
@@ -47,7 +47,7 @@ namespace QuietOwl {
         int TabW { get { int n = Math.Max(1, host.Tabs.Count), room = Width - CapW * 3 - Ui.Dp(8 + 40 + 40); return Math.Max(Ui.Dp(44), Math.Min(Ui.Dp(224), room / n)); } }
         Rectangle TabR(int i) { return new Rectangle(Ui.Dp(8) + i * TabW, Ui.Dp(6), TabW - Ui.Dp(4), Ui.Dp(TABS - 6)); }
         Rectangle Plus { get { int n = host.Tabs.Count; return new Rectangle(Ui.Dp(8) + n * TabW + Ui.Dp(2), Ui.Dp(8), Ui.Dp(30), Ui.Dp(30)); } }
-        static readonly string[] LEFT = { "back", "forward", "reload", "home" }, ALWAYS = { "float", "later", "download", "more" }, TIMED = { "timer", "float", "later", "download", "more" };
+        static readonly string[] LEFT = { "back", "forward", "reload", "home" }, ALWAYS = { "translate", "float", "later", "download", "more" }, TIMED = { "timer", "translate", "float", "later", "download", "more" };
         string[] RIGHT { get { return host.FocusLeft == "" ? ALWAYS : TIMED; } }
         Rectangle Btn(string n) {
             int s = Ui.Dp(36), y = Ui.Dp(TABS) + (Ui.Dp(BAR) - s) / 2, i = Array.IndexOf(LEFT, n);
@@ -60,6 +60,8 @@ namespace QuietOwl {
         Rectangle Shield { get { var p = Pill; return new Rectangle(p.X + Ui.Dp(3), p.Y + Ui.Dp(3), Ui.Dp(56), p.Height - Ui.Dp(6)); } }
         Rectangle Star { get { var p = Pill; return new Rectangle(p.Right - Ui.Dp(34), p.Y + Ui.Dp(3), Ui.Dp(30), p.Height - Ui.Dp(6)); } }
         public Rectangle ShieldOnScreen { get { return RectangleToScreen(Shield); } }
+        public Rectangle StarOnScreen { get { return RectangleToScreen(Star); } }
+        public Rectangle TranslateOnScreen { get { return RectangleToScreen(Btn("translate")); } }
         public Rectangle MoreOnScreen { get { return RectangleToScreen(Btn("more")); } }
 
         protected override void OnLayout(LayoutEventArgs e) { base.OnLayout(e); Place(); }
@@ -100,6 +102,7 @@ namespace QuietOwl {
             Button(g, "forward", Btn("forward"), "forward", 20, t != null && t.CanForward ? Ui.TEXT : Ui.LINE);
             Button(g, "reload", Btn("reload"), t != null && t.Loading ? "close" : "reload", 20, Ui.TEXT);
             Button(g, "home", Btn("home"), "home", 20, Ui.TEXT);
+            Button(g, "translate", Btn("translate"), "translate", 20, host.Translated ? Ui.INK : Ui.TEXT);
             Button(g, "float", Btn("float"), "float", 20, host.Floating || host.VideoHere ? Ui.INK : Ui.TEXT);
             if (host.FocusLeft != wasLeft) { bool moved = (wasLeft == "") != (host.FocusLeft == ""); wasLeft = host.FocusLeft; if (moved) BeginInvoke((Action)(() => { Place(); Invalidate(); })); }
             if (host.FocusLeft != "") { var f = Btn("timer"); Ui.Fill(g, over == "timer" ? Ui.HOVER : Ui.FIELD, f, f.Height / 2f); Ui.Icon(g, "timer", new RectangleF(f.X + Ui.Dp(6), f.Y, Ui.Dp(22), f.Height), 18 * Ui.S, Ui.INK); Ui.Text(g, host.FocusLeft, Ui.Font(13, true), Ui.INK, new Rectangle(f.X + Ui.Dp(29), f.Y, f.Width - Ui.Dp(31), f.Height), TextFormatFlags.Left | TextFormatFlags.NoPadding); }
@@ -114,7 +117,7 @@ namespace QuietOwl {
             } else Ui.Icon(g, t != null && t.Priv ? "private" : "mark", new RectangleF(p.X + Ui.Dp(6), p.Y, Ui.Dp(28), p.Height), 20 * Ui.S, Ui.MARK);
             if (Box.Text == "" && !Box.Focused) Ui.Text(g, t != null && t.Priv ? "Search or enter a site privately" : "Search or enter a site", Ui.Font(14, false), Ui.MUTED, new Rectangle(Box.Left - Ui.Dp(2), p.Y, Box.Width, p.Height), TextFormatFlags.Left | TextFormatFlags.NoPadding);
             if (Box.Visible != (Box.Text != "" || Box.Focused)) BeginInvoke((Action)(() => { Box.Visible = Box.Text != "" || Box.Focused; }));
-            if (t != null && t.Loading && !t.Own) { int w = Width / 4, x = (int)((Width + w) * Spin) - w; using (var b = new SolidBrush(Ui.ACCENT)) g.FillRectangle(b, x, Height - Ui.Dp(2), w, Ui.Dp(2)); }
+            if (t != null && t.Loading && !t.Own) using (var b = new SolidBrush(Ui.ACCENT)) g.FillRectangle(b, 0, Height - Ui.Dp(2), Width, Ui.Dp(2));      // one steady line: a moving one looks like stutter
             else using (var b = new SolidBrush(Ui.LINE)) g.FillRectangle(b, 0, Height - 1, Width, 1);
         }
         string wasLeft = "";
@@ -161,7 +164,7 @@ namespace QuietOwl {
             if (o != over) { over = o; Invalidate(); Hint(o); Cursor = o == "pill" ? Cursors.IBeam : Cursors.Default; }
         }
         void Hint(string o) {
-            string s = o.StartsWith("tab") ? host.Tabs[int.Parse(o.Substring(3))].Name : o == "back" ? "Back (Alt+Left)" : o == "forward" ? "Forward (Alt+Right)" : o == "reload" ? "Reload (Ctrl+R)" : o == "home" ? "Home (Alt+Home)" : o == "float" ? (host.Floating ? "Bring the floating window back (Ctrl+Shift+F)" : "Float this video or site over other apps (Ctrl+Shift+F)") : o == "timer" ? "Focus timer" : o == "later" ? "Watch later" : o == "download" ? "Downloads (Ctrl+J)" : o == "more" ? "Menu" : o == "plus" ? "New tab (Ctrl+T)" : o == "shield" ? "Protection on this site" : o == "star" ? "Bookmark this page (Ctrl+D)" : "";
+            string s = o.StartsWith("tab") ? host.Tabs[int.Parse(o.Substring(3))].Name : o == "back" ? "Back (Alt+Left)" : o == "forward" ? "Forward (Alt+Right)" : o == "reload" ? "Reload (Ctrl+R)" : o == "home" ? "Home (Alt+Home)" : o == "float" ? (host.Floating ? "Bring the floating window back (Ctrl+Shift+F)" : "Float this video or site over other apps (Ctrl+Shift+F)") : o == "translate" ? "Translate this page" : o == "timer" ? "Focus timer" : o == "later" ? "Watch later" : o == "download" ? "Downloads (Ctrl+J)" : o == "more" ? "Menu" : o == "plus" ? "New tab (Ctrl+T)" : o == "shield" ? "Protection on this site" : o == "star" ? "Bookmark this page (Ctrl+D)" : "";
             if (s != tipFor) { tipFor = s; tip.SetToolTip(this, s); }
         }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (over != "" && !dragging) { over = ""; Invalidate(); } }

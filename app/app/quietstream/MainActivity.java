@@ -74,6 +74,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.chromium.support_lib_boundary.ProfileBoundaryInterface;
 import org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface;
@@ -812,6 +813,7 @@ public class MainActivity extends Activity {
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setProgressTintList(ColorStateList.valueOf(Ui.ACCENT));
         progress.setProgressBackgroundTintList(ColorStateList.valueOf(0));
+        progress.setProgress(100);      // one whole line while a page loads: a growing one looks like stutter
         progress.setVisibility(View.INVISIBLE);
         bars.addView(progress, Ui.lp(-1, Ui.dp(this, 2), 0));
 
@@ -819,6 +821,8 @@ public class MainActivity extends Activity {
         bars.addView(holder, Ui.lp(-1, 0, 1));
         home = new Perch(this);
         home.setBackgroundColor(Ui.BG);
+        home.setFillViewport(true);
+        home.setDefaultFocusHighlightEnabled(false);      // it would tint the whole page after a key press
         holder.addView(home, -1, -1);
         panel = new ScrollView(this);
         panel.setBackgroundColor(Ui.BG);
@@ -855,6 +859,14 @@ public class MainActivity extends Activity {
         video = new VideoBar(this, new VideoBar.Host() {
             public int mode() { return tab == null || home.getVisibility() == View.VISIBLE ? 2 : app.skipMode(Hosts.site(tab.top)); }
             public void setMode(int m) { skipMode(m); if (m == 2) tell("Video controls hidden on this site. Turn them back on from the menu.", null); }
+            public boolean ownSkip(boolean learned) {
+                if (tab == null) return false;
+                String site = Hosts.site(tab.top);
+                Set<String> s = app.set("ownskip");
+                if (s.contains(site)) return true;
+                if (learned && !tab.priv) { s.add(site); app.prefs().edit().putStringSet("ownskip", s).apply(); }
+                return false;
+            }
             public void exitFull() { leaveFull(); }
             public void pip() { MainActivity.this.pip(); }
             public void sleep() { sleepMenu(); }
@@ -1081,7 +1093,7 @@ public class MainActivity extends Activity {
 
     private void closeFind() { findBar.setVisibility(View.GONE); keyboard(false); if (web != null) web.clearMatches(); }
 
-    private void skipMode(int m) { if (tab != null) { app.prefs().edit().putInt("skip:" + Hosts.site(tab.top), m).apply(); video.update(); } }
+    private void skipMode(int m) { if (tab != null) { String site = Hosts.site(tab.top); Set<String> s = app.set("ownskip"); s.remove(site); app.prefs().edit().putInt("skip:" + site, m).putStringSet("ownskip", s).apply(); video.update(); } }
 
     private void nav(int icon, String label, View.OnClickListener l) { bottom.addView(Ui.soft(Ui.icon(this, icon, label, l)), Ui.lp(0, Ui.dp(this, 52), 1)); }
 
@@ -1130,7 +1142,7 @@ public class MainActivity extends Activity {
         List<String[]> sites = app.sites();
         int n = sites.size() + 1, tileW = (getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 24)) / cols - Ui.dp(this, 6);
         for (int i = 0; i < n || i % cols != 0; i++) {
-            if (i >= n) { g.addView(new View(this), cell()); continue; }
+            if (i >= n) { g.addView(new android.widget.Space(this), cell()); continue; }
             final String[] s = i < sites.size() ? sites.get(i) : null;
             final LinearLayout tile = Ui.column(this);
             tile.setTag(s);
@@ -1162,8 +1174,8 @@ public class MainActivity extends Activity {
             t.setGravity(Gravity.CENTER);
             t.setMaxLines(2);
             t.setEllipsize(TextUtils.TruncateAt.END);
-            t.setPadding(Ui.dp(this, 1), 0, Ui.dp(this, 1), 0);      // room for letters that lean out of their box
-            Ui.fit(t, tileW - Ui.dp(this, 2), true);
+            t.setPadding(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);      // room for letters that lean out of their box
+            Ui.fit(t, tileW - Ui.dp(this, 12), true);
             tile.addView(t, Ui.wide(this, 8));
             tile.setContentDescription(s == null ? "Add site" : editing ? "Change " + s[0] : s[0]);
             tile.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (s == null) addSite(); else if (editing) changeSite(s); else openSite(s[1]); } });
@@ -1206,8 +1218,6 @@ public class MainActivity extends Activity {
         c.addView(g, gp);
 
         c.addView(Ui.rule(this), new LinearLayout.LayoutParams(-1, 1));
-        int w = app.week();
-        homeRow(c, R.drawable.ic_shield, w == 0 ? "Blocked ads will be counted here" : w == 1 ? "1 ad or pop-up blocked this week" : String.format("%,d ads and pop-ups blocked this week", w), null);
         if (System.currentTimeMillis() - app.prefs().getLong("first", Long.MAX_VALUE) > 14 * 86400000L && !app.prefs().getBoolean("asked", false)) {
             LinearLayout k = Ui.card(this);
             k.addView(Ui.title(this, "Enjoying Quiet Owl?"));
@@ -1221,6 +1231,20 @@ public class MainActivity extends Activity {
             c.addView(k, Ui.wide(this, 12));
         }
         homeRow(c, R.drawable.ic_settings, "Blocker for Chrome, Brave and Opera", BlockService.running != null ? "On" : "Off");
+        // the count sits in the bottom left corner, below whatever space is left
+        c.addView(new View(this), Ui.lp(-1, 0, 1));
+        int w = app.week();
+        LinearLayout k = Ui.row(this);
+        if (wall) k.setBackground(Ui.box(this, 0x73000000, 14));
+        k.setPadding(wall ? Ui.dp(this, 12) : 0, Ui.dp(this, 8), wall ? Ui.dp(this, 14) : 0, Ui.dp(this, 8));
+        k.addView(glyph(R.drawable.ic_shield, onWall(Ui.MUTED)), Ui.lp(Ui.dp(this, 18), Ui.dp(this, 18), 0));
+        TextView kt = Ui.text(this, w == 0 ? "Blocked ads will be counted here" : w == 1 ? "1 ad or tracker blocked this week" : String.format("%,d ads and trackers blocked this week", w), 13, onWall(Ui.MUTED));
+        kt.setPadding(Ui.dp(this, 8), 0, 0, 0);
+        k.addView(kt);
+        LinearLayout.LayoutParams kp = Ui.lp(-2, -2, 0);
+        kp.topMargin = Ui.dp(this, 16);
+        kp.gravity = Gravity.START;
+        c.addView(k, kp);
 
         home.setVisibility(View.VISIBLE);
         if (web != null) { web.setVisibility(View.INVISIBLE); web.onPause(); }
@@ -1660,17 +1684,15 @@ public class MainActivity extends Activity {
             if (video.active() || sleepAt > 0 || sleepEnd) sheetRow(c, R.drawable.ic_moon, "Sleep timer", sleepText(), new Runnable() { public void run() { sleepMenu(); } });
             sheetRow(c, R.drawable.ic_reader, "Reader view", null, new Runnable() { public void run() { openReader(); } });
             sheetRow(c, R.drawable.ic_search, "Find on page", null, new Runnable() { public void run() { closeReader(); findBar.setVisibility(View.VISIBLE); findText.requestFocus(); ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(findText, 0); } });
-            sheetRow(c, R.drawable.ic_textsize, "Text size", App.ZOOMS[app.prefs().getInt("zoom", 1)], new Runnable() { public void run() {
-                new Ui.Ask(MainActivity.this).setTitle("Text size").setSingleChoiceItems(App.ZOOMS, app.prefs().getInt("zoom", 1), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) {
-                        app.prefs().edit().putInt("zoom", w).apply();
-                        for (Tab t : tabs) if (t.web != null) t.web.getSettings().setTextZoom(app.zoom());
-                        if (reader != null) reader.getSettings().setTextZoom(app.zoom());
-                        d.dismiss();
-                    }
-                }).show();
+            sheetRow(c, R.drawable.ic_textsize, "Text size", app.zoom() + "%", new Runnable() { public void run() {
+                View z = Ui.sizer(MainActivity.this, app, new Runnable() { public void run() {
+                    for (Tab t : tabs) if (t.web != null) t.web.getSettings().setTextZoom(app.zoom());
+                    if (reader != null) reader.getSettings().setTextZoom(app.zoom());
+                } });
+                z.setPadding(Ui.dp(MainActivity.this, 24), Ui.dp(MainActivity.this, 12), Ui.dp(MainActivity.this, 24), 0);
+                new Ui.Ask(MainActivity.this).setTitle("Text size").setView(z).setPositiveButton("Done", null).show();
             } });
-            sheetRow(c, R.drawable.ic_translate, "Translate", null, new Runnable() { public void run() { translate(); } });
+            sheetRow(c, R.drawable.ic_translate, "Translate", App.LANGS[app.prefs().getInt("tl", 0)], new Runnable() { public void run() { translate(); } });
             sheetRow(c, R.drawable.ic_desktop, "Desktop site", tab.desktop ? "On" : "Off", new Runnable() { public void run() { tab.desktop = !tab.desktop; agent(tab); web.reload(); } });
             if (!tab.priv) sheetRow(c, R.drawable.ic_offline, "Save offline", null, new Runnable() { public void run() { savePage(); } });
             sheetRow(c, R.drawable.ic_home, "Add to home", null, new Runnable() { public void run() {
@@ -1691,7 +1713,7 @@ public class MainActivity extends Activity {
         sheetRow(c, R.drawable.ic_clock, "History", null, new Runnable() { public void run() { showHistory(); } });
         sheetRow(c, R.drawable.ic_offline, "Saved pages", null, new Runnable() { public void run() { showPages(); } });
         sheetRow(c, R.drawable.ic_download, "Downloads", null, new Runnable() { public void run() {
-            try { startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)); } catch (ActivityNotFoundException e) { tell("Open your Files app to see downloads", null); }
+            showDownloads();
         } });
         if (on) sheetRow(c, R.drawable.ic_qr, "Scan QR code", null, new Runnable() { public void run() { scan(); } });
         menuRule(c);
@@ -1734,12 +1756,28 @@ public class MainActivity extends Activity {
         }
         if (f.isEmpty() && l.isEmpty()) rest(c, "Open a page, then choose Bookmark in the menu.");
         for (final String[] x : f) item(c, glyph(R.drawable.ic_folder, Ui.INK), x[0], x[1].equals("1") ? "1 page" : x[1] + " pages", new View.OnClickListener() { public void onClick(View v) { showMarks(x[0]); } }, null);
-        for (final String[] x : l) {
+        // bookmarks saved without a name are only their icons, side by side
+        final GridLayout icons = new GridLayout(this);
+        icons.setColumnCount(Math.max(4, (getResources().getDisplayMetrics().widthPixels - Ui.dp(this, 40)) / Ui.dp(this, 64)));
+        for (final String[] x : l) if (x[0].isEmpty()) {
+            String host = Hosts.of(x[1]);
+            FrameLayout b = new FrameLayout(this);
+            b.addView(Ui.siteIcon(this, host.replaceFirst("^(www|m)\\.", ""), host, 44), new FrameLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44), Gravity.CENTER));
+            b.setContentDescription(host);
+            b.setBackground(Ui.press(this, 0, 16));
+            b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closePanel2(); go(x[1]); } });
+            b.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { markDialog(Long.parseLong(x[2]), x[0], x[1], x[3]); return true; } });
+            GridLayout.LayoutParams ip = new GridLayout.LayoutParams();
+            ip.width = ip.height = Ui.dp(this, 64);
+            icons.addView(b, ip);
+        }
+        if (icons.getChildCount() > 0) c.addView(icons, Ui.wide(this, 8));
+        for (final String[] x : l) if (!x[0].isEmpty()) {
             LinearLayout r = item(c, Ui.siteIcon(this, x[0], Hosts.of(x[1]), 24), x[0], x[1].replaceFirst("^https?://(www\\.)?", ""), new View.OnClickListener() { public void onClick(View v) { closePanel2(); go(x[1]); } },
                     new View.OnClickListener() { public void onClick(View v) { app.db.unmark(Long.parseLong(x[2])); showMarks(folder); } });
             r.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { markDialog(Long.parseLong(x[2]), x[0], x[1], x[3]); return true; } });
         }
-        if (!l.isEmpty()) c.addView(Ui.text(this, "Touch and hold a bookmark to rename or move it.", 13, Ui.MUTED), Ui.wide(this, 12));
+        if (!l.isEmpty()) c.addView(Ui.text(this, "Touch and hold a bookmark to change or remove it.", 13, Ui.MUTED), Ui.wide(this, 12));
     }
 
     private void markDialog(final long id, String title, final String url, String folder) {
@@ -1750,6 +1788,26 @@ public class MainActivity extends Activity {
         a.setHint("Name");
         a.setText(title);
         c.addView(a);
+        final android.widget.CheckBox only = new android.widget.CheckBox(this);
+        only.setText("Save only the icon");
+        only.setTextColor(Ui.TEXT);
+        only.setTextSize(15);
+        only.setTypeface(Ui.face(400));
+        only.setButtonTintList(ColorStateList.valueOf(Ui.INK));
+        only.setMinHeight(Ui.dp(this, 48));
+        only.setChecked(title.isEmpty());
+        // the box and an empty name mean the same, so they follow each other; the name is kept in case it is wanted again
+        final String[] was = {title.isEmpty() ? tab != null && web != null && url.equals(web.getUrl()) && web.getTitle() != null ? web.getTitle() : Hosts.of(url).replaceFirst("^(www|m)\\.", "") : title};
+        only.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(android.widget.CompoundButton b, boolean x) {
+            String n = a.getText().toString().trim();
+            if (x && !n.isEmpty()) { was[0] = n; a.setText(""); } else if (!x && n.isEmpty()) a.setText(was[0]);
+        } });
+        a.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int i, int j, int k) { }
+            public void onTextChanged(CharSequence s, int i, int j, int k) { }
+            public void afterTextChanged(Editable e) { boolean none = e.toString().trim().isEmpty(); if (none != only.isChecked()) { if (none || a.hasFocus()) only.setChecked(none); } }
+        });
+        c.addView(only);
         final android.widget.AutoCompleteTextView b = new android.widget.AutoCompleteTextView(this);
         b.setSingleLine();
         b.setHint("Folder (optional)");
@@ -1763,7 +1821,7 @@ public class MainActivity extends Activity {
         AlertDialog.Builder d = new Ui.Ask(this).setTitle(id == 0 ? "Add bookmark" : "Edit bookmark").setView(c).setNegativeButton("Cancel", null).setPositiveButton("Save", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) {
                 String n = a.getText().toString().trim(), f = b.getText().toString().trim();
-                app.db.mark(id, url, n.isEmpty() ? Hosts.of(url) : n, f);
+                app.db.mark(id, url, n, f);
                 if (panel.getVisibility() == View.VISIBLE) showMarks(f); else tell(f.isEmpty() ? "Bookmark saved" : "Bookmark saved in " + f, null);
             }
         });
@@ -1824,9 +1882,34 @@ public class MainActivity extends Activity {
         r.destroy();
     }
 
+    /** The page behind a translated copy, or null: en-m-site--name-org.translate.goog/a?b=c&_x_tr_sl=auto is en.m.site-name.org/a?b=c. */
+    static String original(String s) {
+        Uri u = s == null ? null : Uri.parse(s);
+        if (u == null || u.getHost() == null || !u.getHost().endsWith(".translate.goog")) return null;
+        String h = u.getHost().substring(0, u.getHost().length() - 15), scheme = "https", q = u.getEncodedQuery(), f = u.getEncodedFragment();
+        StringBuilder b = new StringBuilder();
+        boolean marked = false;
+        if (q != null) for (String p : q.split("&")) {
+            if (p.equals("_x_tr_sch=http")) scheme = "http";
+            if (p.startsWith("_x_tr_enc=")) marked = true;
+            if (!p.isEmpty() && !p.startsWith("_x_tr_")) b.append(b.length() == 0 ? "?" : "&").append(p);
+        }
+        if (marked && h.matches("[01]-.+")) h = h.substring(2);
+        return scheme + "://" + h.replace("--", "\n").replace('-', '.').replace('\n', '-') + (u.getEncodedPath() == null ? "" : u.getEncodedPath()) + b + (f == null ? "" : "#" + f);
+    }
+
     private void translate() {
-        final String u = web.getUrl();
-        final Runnable go = new Runnable() { public void run() { nextPriv = tab.priv; openNew("https://translate.google.com/translate?sl=auto&tl=" + app.lang() + "&u=" + Uri.encode(u)); } };
+        final String now = web.getUrl(), first = original(now), u = first == null ? now : first;
+        if (Hosts.local(Hosts.of(u))) { tell("Only pages on the internet can be translated", null); return; }
+        AlertDialog.Builder d = new Ui.Ask(this).setTitle("Translate this page to").setSingleChoiceItems(App.LANGS, app.prefs().getInt("tl", 0), new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface d, int w) { d.dismiss(); app.prefs().edit().putInt("tl", w).apply(); translate(u, first != null); } })
+                .setNegativeButton("Cancel", null).setPositiveButton("Translate", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { translate(u, first != null); } });
+        if (first != null) d.setNeutralButton("Show original", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { go(first); } });
+        d.show();
+    }
+
+    private void translate(final String u, final boolean here) {
+        final Runnable go = new Runnable() { public void run() { String to = "https://translate.google.com/translate?sl=auto&tl=" + app.lang() + "&u=" + Uri.encode(u); if (here) go(to); else { nextPriv = tab.priv; openNew(to); } } };
         if (app.prefs().getBoolean("tlok", false) && !tab.priv) { go.run(); return; }
         new Ui.Ask(this).setTitle("Translate with Google?").setMessage("This page's address is sent to Google Translate, which opens a translated copy in a new tab. Pages that need you to sign in will not work.")
                 .setNegativeButton("Cancel", null).setPositiveButton("Translate", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { app.prefs().edit().putBoolean("tlok", true).apply(); go.run(); } }).show();
@@ -2019,6 +2102,7 @@ public class MainActivity extends Activity {
         DialogInterface.OnClickListener yes = new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
             try {
                 DownloadManager.Request r = new DownloadManager.Request(Uri.parse(u));
+                r.setTitle(name);      // or the lists show no name until the file is here
                 String c = cookies(tab).getCookie(u);
                 if (c != null) r.addRequestHeader("Cookie", c);
                 r.addRequestHeader("User-Agent", agent);
@@ -2026,7 +2110,7 @@ public class MainActivity extends Activity {
                 r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                 r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
                 ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(r);
-                tell("Downloading " + name, null);
+                tell("Downloading " + name, "View", new View.OnClickListener() { public void onClick(View v) { showDownloads(); } });
             } catch (RuntimeException e) { tell("Could not start the download", null); }
         } };
         // for a likely trick, stopping is the main button
@@ -2061,8 +2145,114 @@ public class MainActivity extends Activity {
         t.web.getSettings().setUserAgentString(t.desktop ? m.replaceFirst("\\([^)]*\\)", "(X11; Linux x86_64)").replace(" Mobile ", " ") : m);
     }
 
+    /** The hint while the page is pulled down: -1 hides it, 1 means letting go reloads. */
+    private TextView pull;
+    private boolean pullFull;
+    private void pulling(float part) {
+        if (part < 0) { if (pull != null) pull.setVisibility(View.GONE); pullFull = false; return; }
+        if (pull == null) {
+            pull = Ui.weight(Ui.text(this, "", 14, Ui.TEXT), 500);
+            pull.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 10));
+            pull.setElevation(Ui.dp(this, 6));
+            FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            holder.addView(pull, p);
+        }
+        boolean full = part >= 1;
+        if (pull.getVisibility() != View.VISIBLE || full != pullFull) {
+            pull.setVisibility(View.VISIBLE);
+            pull.setText(full ? "Let go to reload" : "Keep pulling to reload");
+            pull.setTextColor(full ? Ui.ON_ACCENT : Ui.TEXT);
+            pull.setBackground(Ui.box(this, full ? Ui.ACCENT : Ui.CARD, 20));
+            if (full) pull.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
+            pullFull = full;
+        }
+        pull.setTranslationY(Ui.dp(this, 12 + 36 * part));
+    }
+
+    // ---------------------------------------------------------------- downloads
+
+    /** Files this app downloaded, newest first. Android keeps the list; only this app's own downloads are in it. */
+    private void showDownloads() {
+        final LinearLayout c = openPanel("Downloads"), l = Ui.column(this);
+        c.addView(l);
+        LinearLayout.LayoutParams p = Ui.lp(-2, -2, 0);
+        p.topMargin = Ui.dp(this, 16);
+        c.addView(Ui.button(this, "Open the phone's Downloads", false, new View.OnClickListener() { public void onClick(View v) { phoneDownloads(); } }), p);
+        fillDownloads(l, null);
+    }
+
+    private void phoneDownloads() { try { startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)); } catch (ActivityNotFoundException e) { tell("Open your Files app to see downloads", null); } }
+
+    private void fillDownloads(final LinearLayout l, String was) {
+        final DownloadManager m = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        final Set<String> hidden = app.set("dlhide");
+        List<Object[]> rows = new ArrayList<Object[]>();
+        StringBuilder all = new StringBuilder();
+        boolean busy = false;
+        try (android.database.Cursor q = m.query(new DownloadManager.Query())) {
+            while (q != null && q.moveToNext()) {
+                long id = q.getLong(q.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)), size = q.getLong(q.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)), have = q.getLong(q.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)), t = q.getLong(q.getColumnIndexOrThrow(DownloadManager.COLUMN_LAST_MODIFIED_TIMESTAMP));
+                if (hidden.contains("" + id)) continue;
+                int st = q.getInt(q.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                String at = q.getString(q.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)), from = q.getString(q.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)), name = at == null ? null : Uri.parse(at).getLastPathSegment();
+                if (name == null || name.isEmpty()) name = q.getString(q.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE));
+                java.util.function.LongFunction<String> f = new java.util.function.LongFunction<String>() { public String apply(long n) { return android.text.format.Formatter.formatShortFileSize(MainActivity.this, n); } };
+                String host = Hosts.of(from == null ? "" : from).replaceFirst("^www\\.", "");
+                String say = st == DownloadManager.STATUS_SUCCESSFUL ? f.apply(Math.max(size, have)) + ", " + (System.currentTimeMillis() - t < 60000 ? "just now" : android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)) + ", " + host
+                        : st == DownloadManager.STATUS_FAILED ? "Failed, " + host
+                        : st == DownloadManager.STATUS_PAUSED ? "Waiting for the network" + (have == 0 ? "" : ", " + f.apply(have)) + (size > 0 ? " of " + f.apply(size) : "")
+                        : st == DownloadManager.STATUS_PENDING || have == 0 ? "Starting…" : size > 0 ? 100 * have / size + "%, " + f.apply(have) + " of " + f.apply(size) : f.apply(have);
+                busy |= st != DownloadManager.STATUS_SUCCESSFUL && st != DownloadManager.STATUS_FAILED;
+                rows.add(new Object[]{id, st, name == null ? "File" : name, say, t});
+                all.append(id).append(say).append('\n');
+            }
+        } catch (RuntimeException e) { /* the list is not available: shown as empty */ }
+        java.util.Collections.sort(rows, new java.util.Comparator<Object[]>() { public int compare(Object[] a, Object[] b) { return Long.compare((Long) b[4], (Long) a[4]); } });
+        final String now = all.toString();
+        if (!now.equals(was)) {
+            l.removeAllViews();
+            if (rows.isEmpty()) rest(l, "Files you download in Quiet Owl will be listed here.");
+            for (Object[] r : rows) {
+                final long id = (Long) r[0];
+                final int st = (Integer) r[1];
+                final String name = (String) r[2];
+                item(l, glyph(R.drawable.ic_download, st == DownloadManager.STATUS_FAILED ? Ui.MUTED : Ui.INK), name, (String) r[3], new View.OnClickListener() { public void onClick(View v) { openDownload(m, id, st, name); } },
+                        new View.OnClickListener() { public void onClick(View v) { dropDownload(m, l, id, st, name); } });
+            }
+        }
+        if (busy) l.postDelayed(new Runnable() { public void run() { if (l.isAttachedToWindow() && panel.getVisibility() == View.VISIBLE) fillDownloads(l, now); } }, 1000);
+    }
+
+    private void openDownload(DownloadManager m, long id, int st, String name) {
+        if (st == DownloadManager.STATUS_FAILED) { tell("This download did not finish. Open its page and try again.", null); return; }
+        if (st != DownloadManager.STATUS_SUCCESSFUL) { tell("Still downloading", null); return; }
+        Uri u = null;
+        try { u = m.getUriForDownloadedFile(id); if (u != null) getContentResolver().openFileDescriptor(u, "r").close(); } catch (Exception e) { u = null; }
+        if (u == null) { tell("This file was moved or deleted", null); return; }
+        String type = m.getMimeTypeForDownloadedFile(id), end = name.substring(name.lastIndexOf('.') + 1).toLowerCase(), known = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(end);
+        if (type == null || type.equals("application/octet-stream")) type = known == null ? "*/*" : known;
+        // Android ignores an install started by an app without the right to install, and this app does not ask for that right
+        if (end.equals("apk") || type.equals("application/vnd.android.package-archive")) {
+            new Ui.Ask(this).setMessage("Android installs apps from its own Downloads list. Open it, then tap " + name + ".").setNegativeButton("Cancel", null)
+                    .setPositiveButton("Open Downloads", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { phoneDownloads(); } }).show();
+            return;
+        }
+        try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); }
+        catch (ActivityNotFoundException | SecurityException e) { tell("No app on this phone can open this file", null); }
+    }
+
+    private void dropDownload(final DownloadManager m, final LinearLayout l, final long id, int st, String name) {
+        if (st != DownloadManager.STATUS_SUCCESSFUL) { m.remove(id); fillDownloads(l, null); return; }
+        new Ui.Ask(this).setTitle(name).setMessage("Take it off this list, or delete the file from the phone too?").setNeutralButton("Cancel", null)
+                .setNegativeButton("Delete file", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { m.remove(id); fillDownloads(l, null); tell("File deleted", null); } })
+                .setPositiveButton("Off the list", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { Set<String> s = app.set("dlhide"); s.add("" + id); app.prefs().edit().putStringSet("dlhide", s).apply(); fillDownloads(l, null); } }).show();
+    }
+
     private WebView makeWeb(final Tab t) {
-        final WebView web = new WebView(this);
+        final WebView web = new PullView(this, new PullView.Pull() {
+            public void pulled(float part) { pulling(part); }
+            public void let(boolean reload) { pulling(-1); if (reload && t == tab && t.web != null) t.web.reload(); }
+        });
         t.web = web;
         if (t.priv) try { priv(); cast(WebViewProviderBoundaryInterface.class, factory().createWebView(web)).setProfile(privName); } catch (Exception e) { throw new IllegalStateException("private tab", e); }
         web.setBackgroundColor(0xFFFFFFFF);
@@ -2304,7 +2494,7 @@ public class MainActivity extends Activity {
 
         @Override public void onCloseWindow(WebView w) { root.post(new Runnable() { public void run() { if (tabs.contains(t)) close(t); } }); }
 
-        @Override public void onProgressChanged(WebView v, int p) { if (t != tab) return; android.animation.ObjectAnimator.ofInt(progress, "progress", p < progress.getProgress() ? 0 : progress.getProgress(), p).setDuration(180).start(); progress.setVisibility(p < 100 ? View.VISIBLE : View.INVISIBLE); }
+        @Override public void onProgressChanged(WebView v, int p) { if (t != tab) return; progress.setVisibility(p < 100 ? View.VISIBLE : View.INVISIBLE); }
 
         /** The page gets a real but empty window, so to it the pop-up opened. Only its address is read. */
         @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean gesture, Message m) {

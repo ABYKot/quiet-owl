@@ -17,7 +17,7 @@ import org.json.JSONObject;
 /** Sites, bookmarks and choices in one readable file. No history, cookies, passwords, permissions or certificate. */
 final class Backup {
     private Backup() {}
-    private static final String[] SETS = {"off", "allow", "hide", "clean"}, INTS = {"search", "skip", "theme", "zoom", "tl", "wall"}, BOOLS = {"restore", "cookies3", "bgplay", "history"};
+    private static final String[] SETS = {"off", "allow", "hide", "clean"}, INTS = {"search", "skip", "theme", "zoom", "text", "tl", "wall"}, BOOLS = {"restore", "cookies3", "bgplay", "history"};
 
     static void write(App a, Uri to) throws Exception {
         JSONObject j = new JSONObject();
@@ -72,7 +72,7 @@ final class Backup {
                 }
                 e.putStringSet(k, v);
             }
-            for (String k : INTS) if (c.opt(k) instanceof Integer) { int v = c.getInt(k), max = k.equals("search") ? App.SEARCH.length : k.equals("tl") ? App.LANG.length : k.equals("zoom") ? 5 : k.equals("wall") ? 6 : 3; if (v >= 0 && v < max) e.putInt(k, v); }
+            for (String k : INTS) if (c.opt(k) instanceof Integer) { int v = c.getInt(k), max = k.equals("search") ? App.SEARCH.length : k.equals("tl") ? App.LANG.length : k.equals("zoom") ? 5 : k.equals("text") ? App.BIG + 1 : k.equals("wall") ? 6 : 3; if (v >= 0 && v < max) e.putInt(k, v); }
             for (String k : BOOLS) if (c.opt(k) instanceof Boolean) e.putBoolean(k, c.getBoolean(k));
             e.apply();
         }

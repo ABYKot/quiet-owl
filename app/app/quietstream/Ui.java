@@ -149,24 +149,60 @@ final class Ui {
     static View siteIcon(Context c, String name, String host, int dp) {
         android.graphics.Bitmap b = App.me.icon(host);
         FrameLayout f = new FrameLayout(c);
-        if (b != null) {
+        if (host.equals("sudoku-arena.net") || host.endsWith(".sudoku-arena.net")) {
+            f.setBackground(box(c, 0xFF344861, dp * .22f));
+            f.setClipToOutline(true);
+            android.widget.ImageView i = new android.widget.ImageView(c);
+            i.setImageResource(R.drawable.ic_sudoku);
+            f.addView(i, -1, -1);
+        } else if (b != null) {
             f.setBackground(box(c, light || dp < 40 ? CARD : FIELD, dp * .3f));
             android.widget.ImageView i = new android.widget.ImageView(c);
             i.setImageBitmap(b);
             int z = dp(c, dp * (dp < 40 ? .8f : .52f));
             f.addView(i, new FrameLayout.LayoutParams(z, z, Gravity.CENTER));
-        } else if (host.endsWith("sudoku-arena.net")) {
-            f.setBackground(box(c, 0xFFFFFFFF, dp * .3f));
-            f.setClipToOutline(true);
-            android.widget.ImageView i = new android.widget.ImageView(c);
-            i.setImageResource(R.drawable.ic_sudoku);
-            f.addView(i, -1, -1);
         } else {
             f.setBackground(box(c, TILES[(host.hashCode() & 0x7fffffff) % TILES.length], dp * .3f));
             TextView t = weight(text(c, name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(), dp * .38f, 0xFFFFFFFF), 600);
             f.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         }
         return f;
+    }
+
+    /** The text size slider, with a line of text that shows the size. {@code done} runs when the finger lifts. */
+    static View sizer(final Context c, final App app, final Runnable done) {
+        LinearLayout l = column(c), r = row(c);
+        final TextView say = text(c, "", 14, MUTED), show = text(c, "Pages look like this", 16, TEXT);
+        final android.widget.SeekBar b = new android.widget.SeekBar(c);
+        b.setMax((App.BIG - App.SMALL) / 5);
+        b.setProgress((app.zoom() - App.SMALL) / 5);
+        b.setContentDescription("Text size");
+        b.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        b.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        b.setProgressBackgroundTintList(ColorStateList.valueOf(MUTED));
+        say.setGravity(Gravity.END);
+        say.setText(app.zoom() + "%");
+        show.setTextSize(16 * app.zoom() / 100f);
+        show.setSingleLine();
+        show.setGravity(Gravity.CENTER_VERTICAL);
+        b.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar s, int p, boolean user) {
+                int v = App.SMALL + p * 5;
+                say.setText(v + "%");
+                show.setTextSize(16 * v / 100f);
+                app.prefs().edit().putInt("text", v).apply();
+                if (user && !s.isPressed()) done.run();       // moved with a keyboard or a screen reader
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar s) { }
+            public void onStopTrackingTouch(android.widget.SeekBar s) { done.run(); }
+        });
+        r.addView(text(c, "A", 14, MUTED));
+        r.addView(b, lp(0, dp(c, 48), 1));
+        r.addView(text(c, "A", 22, MUTED));
+        r.addView(say, lp(dp(c, 56), -2, 0));
+        l.addView(r, wide(c, 0));
+        l.addView(show, lp(-1, dp(c, 48), 0));
+        return l;
     }
 
     private Ui() {}

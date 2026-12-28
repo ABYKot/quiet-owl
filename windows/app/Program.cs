@@ -12,8 +12,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("Quiet Owl")]
 [assembly: System.Reflection.AssemblyCompany("AYK Dev Arena")]
 [assembly: System.Reflection.AssemblyDescription("A quiet browser that blocks ads, trackers and scams")]
-[assembly: System.Reflection.AssemblyVersion("1.5.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.5.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.6.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.6.0.0")]
 [assembly: System.Reflection.AssemblyCopyright("GPL-3.0")]
 
 namespace QuietOwl {
@@ -42,7 +42,7 @@ namespace QuietOwl {
                 Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
                 Application.ThreadException += (s, e) => Note(mine, e.Exception); AppDomain.CurrentDomain.UnhandledException += (s, e) => Note(mine, e.ExceptionObject as Exception);
                 System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12 | (System.Net.SecurityProtocolType)12288;
-                var f = new MainForm(new Store(mine), data, look);
+                var st = new Store(mine); st.Tidy16(); var f = new MainForm(st, data, look);
 #if SELFTEST
                 if (test) SelfTest.Run(f, a.Length > 1 ? a[a.Length - 1] : home);
                 if (look) SelfTest.Look(f, mine);

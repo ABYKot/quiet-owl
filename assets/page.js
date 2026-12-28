@@ -167,16 +167,22 @@ function qsPlayer(on, V, time) {
   const id = Math.random().toString(36).slice(2);
   const now = (v) => time.get.call(v);
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width >= 160 && r.height >= 90 && r.bottom > 0 && r.top < innerHeight ? r.width * r.height : 0; };
-  let cur = null, loop = 0, fast = 0, buttons = false, broken = false, checked = 0, fail = 0, swept = 0;
+  let cur = null, since = 0, loop = 0, fast = 0, buttons = false, broken = false, learned = false, checked = 0, fail = 0, swept = 0;
 
   const WORDS = new RegExp([
     '(rewind|replay|back(ward)?|forward|seek|skip|jump)[\\s_-]*(by|for)?[\\s_-]*(5|10|15|20|30)(\\D|$)',
     '(^|\\D)(5|10|15|20|30)[\\s_-]*(s|sec|secs|second|seconds)?[\\s_-]*(rewind|back|backward|forward|replay)',
     '(seek|skip|fast|step|jump)[_-]?(back|backward|forward|rewind)',
     'jw-icon-rewind|vjs-(seek|skip)-|(^|[\\s_-])rewind([\\s_-]|$)'].join('|'), 'i');
+  // players that skip by double tap or keys have no button, only the picture they flash up when it happens
+  const FLASH = /(seek|skip|forward|rewind)[_-]?(overlay|indicator|ripple|feedback|animation|gesture)|double-?tap|tap-?to-?seek/i;
+  // well-known players that always have their own 10-second skipping
+  const KNOWN = /(^|\.)(youtube(-nocookie)?|netflix|primevideo|hotstar|jiohotstar|disneyplus|sonyliv|zee5|hulu|max|hbomax|crunchyroll)\.(com|in)$/;
+  // "+10", "-10s", "10 sec", or the same in a label in any language: "Avancer de 10 secondes"
+  const NUMBER = /^\W{0,3}(5|10|15|20|30)\s*(s|sec|secs|seconds?)?\W{0,3}$/i, LABEL = /(^|\D)(5|10|15|20|30)[\s-]*(s\b|se[ck]|seg|сек|秒|초|ثان|सेक|সেক|விநாடி|సెక|ಸೆಕ|സെക്ക)/i, NOT = /\bads?\b|minute|:\d\d|\/|speed|timer|autoplay|next (video|episode)/i;
   const words = (el) => {
     let s = '';
-    for (const a of ['aria-label', 'title', 'data-title', 'data-tooltip', 'data-plyr', 'data-testid', 'class', 'id', 'href', 'xlink:href']) { const v = el.getAttribute && el.getAttribute(a); if (v && v.length < 200) s += v + ' | '; }
+    for (const a of ['aria-label', 'title', 'data-title', 'data-tooltip', 'data-plyr', 'data-testid', 'data-icon', 'icon', 'name', 'src', 'class', 'id', 'href', 'xlink:href']) { const v = el.getAttribute && el.getAttribute(a); if (v && v.length < 200) s += v + ' | '; }
     return s;
   };
   const isSkip = (el) => WORDS.test(words(el));
@@ -192,15 +198,23 @@ function qsPlayer(on, V, time) {
     }
     return b;
   };
-  const shown = (el, top) => { for (let e = el; e && e !== top; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false; return true; };
+  // a button the site took away does not count; a whole row of controls that is only hidden for now does
+  const shown = (el, top) => { for (let e = el; e && e !== top; e = e.parentElement) if (getComputedStyle(e).display === 'none' && (e === el || e.querySelectorAll('button,[role="button"],[role="slider"],input[type="range"]').length < 3)) return false; return true; };
+  const pressable = (el) => el.matches('button,[role="button"],a[href^="#"],a:not([href])') || !el.closest('button,[role="button"],a') && getComputedStyle(el).cursor === 'pointer';
   const hasButtons = (v) => {
     const top = box(v);
     const scan = (root, depth) => {
-      let n = 0;
+      let n = 0; const bare = [];
       for (const el of root.querySelectorAll('*')) {
         if (++n > 3000) break;
         if (el.shadowRoot && depth < 3 && scan(el.shadowRoot, depth + 1)) return true;
-        if (el !== v && isSkip(el) && shown(el, top)) return true;
+        if (el === v || el.contains(v)) continue;
+        if (isSkip(el) && shown(el, top)) return true;
+        if (FLASH.test(el.getAttribute('class') || '')) return true;
+        const label = (el.getAttribute('aria-label') || el.getAttribute('title') || ''), text = el.textContent.length < 24 ? el.textContent.trim() : '';
+        if (!label && !text || !pressable(el) || !shown(el, top)) continue;
+        if (label.length < 60 && LABEL.test(label) && !NOT.test(label)) return true;
+        if (NUMBER.test(text)) { const d = text.match(/\d+/)[0]; if (bare.includes(d)) return true; bare.push(d); }       // one back and one forward
       }
       return false;
     };
@@ -214,6 +228,21 @@ function qsPlayer(on, V, time) {
     return [a, isFinite(e) ? e : now(v)];
   };
   let goal = 0, turn = 0, asked = 0;
+
+  /* The site's player jumped by a round number of seconds right after a tap, a click or a key. When it does that
+     twice, it has its own skipping, whatever it looks like. Dragging the site's time bar does not count. */
+  let act = null, jumps = 0, last = 0;
+  const acted = (e) => { if (e.isTrusted && cur && !e.repeat && !/^Arrow/.test(e.key || '')) { const p = e.composedPath()[0]; act = p && p.nodeType === 1 && p.closest('input[type="range"],[role="slider"],[class*="progress" i],[class*="timeline" i],[class*="scrub" i],[class*="seek-?bar" i]') ? null : { t: Date.now(), at: now(cur) }; } };
+  addEventListener('pointerdown', acted, true);
+  addEventListener('keydown', acted, true);
+  addEventListener('seeking', (e) => {
+    const v = e.target, t = Date.now();
+    if (v !== cur || !act || learned || t - act.t > 900 || t - asked < 1500 || t - last < 60) return;
+    last = t;
+    const d = Math.abs(now(v) - act.at);
+    if ([5, 10, 15, 20, 30].some((x) => Math.abs(d - x) < 0.7)) { if (++jumps > 1) learned = true; } else jumps = 0;
+    act = null;
+  }, true);
   const seek = (v, by, exact) => {
     const from = exact ? 0 : Date.now() - asked < 900 ? goal : now(v), [a, e] = range(v);   // quick taps add up
     const to = goal = Math.max(a, Math.min(e - 0.3, from + by));
@@ -274,16 +303,16 @@ function qsPlayer(on, V, time) {
   const tick = () => {
     loop = 0;
     const v = pickVideo();
-    if (v !== cur) { cur = v; checked = 0; broken = false; }
+    if (v !== cur) { cur = v; since = Date.now(); checked = 0; buttons = broken = false; }
     if (!v) { if (V) try { V.video(id, ''); } catch (e) { } return; }
     const t = Date.now();
-    if (t - checked > 2500) { checked = t; try { buttons = hasButtons(v); } catch (e) { buttons = false; } }
+    if (!buttons && t - checked > (t - since < 3000 ? 700 : 2500)) { checked = t; try { buttons = KNOWN.test(location.hostname) || hasButtons(v); } catch (e) { } }
     if (on && t - swept > 1200) { swept = t; try { sweep(v); pressSkip(v); } catch (e) { } }
     if (V) {
       const [a, e] = range(v);
       const r = v.getBoundingClientRect();
       let c = '';
-      try { c = V.video(id, [Math.round(r.width * r.height), v.paused ? 1 : 0, now(v).toFixed(1), a.toFixed(1), e.toFixed(1), v.duration === Infinity ? 1 : 0, v.playbackRate, buttons && !broken ? 1 : 0, fail, ...where(r)].join(' ')) || ''; } catch (x) { }
+      try { c = V.video(id, [Math.round(r.width * r.height), v.paused ? 1 : 0, now(v).toFixed(1), a.toFixed(1), e.toFixed(1), v.duration === Infinity ? 1 : 0, v.playbackRate, learned ? 2 : buttons && !broken || t - since < 1800 ? 1 : 0, fail, ...where(r)].join(' ')) || ''; } catch (x) { }
       for (const m of c.split(';')) {
         if (m[0] === 's') seek(v, +m.slice(1));
         else if (m[0] === 't') seek(v, +m.slice(1), true);
@@ -305,7 +334,7 @@ function qsPlayer(on, V, time) {
   // a skip button that is there but does nothing: bring ours in
   addEventListener('click', (e) => {
     const v = cur;
-    if (!v || !buttons || broken) return;
+    if (!v || !buttons || broken || learned || KNOWN.test(location.hostname)) return;
     if (!e.composedPath().slice(0, 6).some((el) => el.nodeType === 1 && el !== v && !el.contains(v) && isSkip(el))) return;
     const from = now(v), [a, end] = range(v);
     if (from - a < 4 || end - from < 4) return;
