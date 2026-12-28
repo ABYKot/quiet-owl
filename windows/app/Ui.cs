@@ -68,7 +68,8 @@ namespace QuietOwl {
             public override Color MenuBorder { get { return Ui.LINE; } } public override Color MenuItemBorder { get { return Ui.HOVER; } } public override Color MenuItemSelected { get { return Ui.HOVER; } } public override Color SeparatorDark { get { return Ui.LINE; } } public override Color SeparatorLight { get { return Ui.CARD; } }
         }
         public MenuLook() : base(new Table()) { RoundedEdges = false; }
-        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = e.Item.Tag as string == "warn" ? Ui.WARN : e.Item.Enabled ? Ui.TEXT : Ui.MUTED; base.OnRenderItemText(e); }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = e.Item.Tag as string == "warn" ? Ui.WARN : e.Item.Enabled ? Ui.TEXT : Ui.MUTED; e.TextRectangle = new Rectangle(e.TextRectangle.X, 0, e.TextRectangle.Width, e.Item.Height); e.TextFormat = e.TextFormat & ~TextFormatFlags.Bottom | TextFormatFlags.VerticalCenter; base.OnRenderItemText(e); }
+        protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e) { if (e.Image != null) e.Graphics.DrawImage(e.Image, new Rectangle(e.ImageRectangle.X, (e.Item.Height - e.ImageRectangle.Height) / 2, e.ImageRectangle.Width, e.ImageRectangle.Height)); }
         protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e) { e.ArrowColor = Ui.MUTED; base.OnRenderArrow(e); }
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e) { Ui.Icon(e.Graphics, "check", new RectangleF(e.ImageRectangle.X, e.ImageRectangle.Y, e.ImageRectangle.Width, e.ImageRectangle.Height), Ui.Dp(18), Ui.INK); }
         public static ContextMenuStrip New() { return new ContextMenuStrip { Renderer = new MenuLook(), Font = Ui.Font(13.5f, false), BackColor = Ui.CARD, ImageScalingSize = new Size(Ui.Dp(18), Ui.Dp(18)), Padding = new Padding(Ui.Dp(4)) }; }

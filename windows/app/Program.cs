@@ -7,11 +7,12 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]      // without it Windows Forms ignores the scaling setting in app.config
 [assembly: System.Reflection.AssemblyTitle("Quiet Owl")]
 [assembly: System.Reflection.AssemblyProduct("Quiet Owl")]
 [assembly: System.Reflection.AssemblyDescription("A quiet browser that blocks ads, trackers and scams")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
 [assembly: System.Reflection.AssemblyCopyright("GPL-3.0")]
 
 namespace QuietOwl {

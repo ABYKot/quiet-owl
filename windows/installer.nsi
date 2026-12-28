@@ -9,11 +9,11 @@ InstallDirRegKey HKCU "Software\Quiet Owl" "Folder"
 SetCompressor /SOLID lzma
 ManifestDPIAware true
 !define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\Quiet Owl"
-VIProductVersion 1.1.0.0
+VIProductVersion 1.2.0.0
 VIAddVersionKey ProductName "Quiet Owl"
 VIAddVersionKey FileDescription "Quiet Owl setup"
-VIAddVersionKey FileVersion "1.1"
-VIAddVersionKey ProductVersion "1.1"
+VIAddVersionKey FileVersion "1.2"
+VIAddVersionKey ProductVersion "1.2"
 VIAddVersionKey LegalCopyright "GPL-3.0"
 !define MUI_ICON app/owl.ico
 !define MUI_UNICON app/owl.ico
@@ -58,14 +58,14 @@ Section
   ; only ever clears a folder that already holds Quiet Owl
   IfFileExists "$INSTDIR\QuietOwl.exe" 0 +2
   RMDir /r "$INSTDIR\data"
-  File /r "dist/*.*"
+  File /r "dist\*.*"
   CreateShortcut "$SMPROGRAMS\Quiet Owl.lnk" "$INSTDIR\QuietOwl.exe"
   CreateShortcut "$DESKTOP\Quiet Owl.lnk" "$INSTDIR\QuietOwl.exe"
   ExecWait '"$INSTDIR\QuietOwl.exe" --register'
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Quiet Owl" "Folder" "$INSTDIR"
   WriteRegStr HKCU "${UN}" "DisplayName" "Quiet Owl"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.1"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.2"
   WriteRegStr HKCU "${UN}" "Publisher" "AYK Dev Arena"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\QuietOwl.exe"
   WriteRegStr HKCU "${UN}" "InstallLocation" "$INSTDIR"
