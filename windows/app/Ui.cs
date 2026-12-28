@@ -81,6 +81,15 @@ namespace QuietOwl {
         static ContextMenuStrip open; static string openId = "", shutId = ""; static int shutAt; static readonly Timer watch = Watch();
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int k); [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p); [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         static IntPtr front;
+        // Windows reports each mouse press while a menu is open, so even the quickest tap is noticed. Gone again as soon as the menu closes.
+        delegate IntPtr Mouse(int code, IntPtr what, IntPtr info); static readonly Mouse heard = Heard; static IntPtr ear;
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, Mouse f, IntPtr mod, uint thread); [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h); [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr what, IntPtr info); [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+        static IntPtr Heard(int code, IntPtr what, IntPtr info) {
+            int w = (int)what; var m = open;
+            if (code >= 0 && (w == 0x201 || w == 0x204 || w == 0x207) && m != null && m.IsHandleCreated) { var p = new Point(System.Runtime.InteropServices.Marshal.ReadInt32(info), System.Runtime.InteropServices.Marshal.ReadInt32(info, 4)); if (!(Control.FromHandle(WindowFromPoint(p)) is ToolStripDropDown)) m.BeginInvoke((Action)(() => { if (open == m) CloseOpen(); })); }
+            return CallNextHookEx(IntPtr.Zero, code, what, info);
+        }
+        static void Listen(bool on) { if (ear != IntPtr.Zero) { UnhookWindowsHookEx(ear); ear = IntPtr.Zero; } if (on) ear = SetWindowsHookEx(14, heard, GetModuleHandle(null), 0); }
         static Timer Watch() {
             var t = new Timer { Interval = 30 }; t.Tick += (s, e) => {
                 if (open == null || !open.Visible) { t.Stop(); return; }
@@ -94,8 +103,8 @@ namespace QuietOwl {
         public static bool JustClosed(string id) { return id == openId && IsOpen || id == shutId && Environment.TickCount - shutAt < 250; }
         public static ContextMenuStrip New(string id = "") {
             CloseOpen(); var m = new ContextMenuStrip { Renderer = new MenuLook(), Font = Ui.Font(13.5f, false), BackColor = Ui.CARD, ImageScalingSize = new Size(Ui.Dp(18), Ui.Dp(18)), Padding = new Padding(Ui.Dp(4)) };
-            m.Opened += (s, e) => { open = m; openId = id; front = GetForegroundWindow(); foreach (int k in new[] { 1, 2, 4, 27 }) GetAsyncKeyState(k); watch.Start(); };
-            m.Closed += (s, e) => { shutId = id; shutAt = Environment.TickCount; if (open == m) { open = null; openId = ""; } }; return m;
+            m.Opened += (s, e) => { open = m; openId = id; front = GetForegroundWindow(); foreach (int k in new[] { 1, 2, 4, 27 }) GetAsyncKeyState(k); watch.Start(); Listen(true); };
+            m.Closed += (s, e) => { shutId = id; shutAt = Environment.TickCount; if (open == m) { open = null; openId = ""; Listen(false); } }; return m;
         }
         public static ToolStripMenuItem Add(ToolStripItemCollection to, string icon, string text, string keys, Action act) {
             var i = new ToolStripMenuItem(text) { Padding = new Padding(0, Ui.Dp(5), 0, Ui.Dp(5)), ShortcutKeyDisplayString = keys };
