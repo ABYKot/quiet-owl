@@ -9,11 +9,11 @@ InstallDirRegKey HKCU "Software\Quiet Owl" "Folder"
 SetCompressor /SOLID lzma
 ManifestDPIAware true
 !define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\Quiet Owl"
-VIProductVersion 1.4.1.0
+VIProductVersion 1.4.2.0
 VIAddVersionKey ProductName "Quiet Owl"
 VIAddVersionKey FileDescription "Quiet Owl setup"
-VIAddVersionKey FileVersion "1.4.1"
-VIAddVersionKey ProductVersion "1.4.1"
+VIAddVersionKey FileVersion "1.4.2"
+VIAddVersionKey ProductVersion "1.4.2"
 VIAddVersionKey CompanyName "AYK Dev Arena"
 VIAddVersionKey LegalCopyright "GPL-3.0"
 !define MUI_ICON app/owl.ico
@@ -80,11 +80,21 @@ Section
   StrCmp $8 1 +3 0
   CreateShortcut "$SMPROGRAMS\Quiet Owl.lnk" "$INSTDIR\QuietOwl.exe"
   CreateShortcut "$DESKTOP\Quiet Owl.lnk" "$INSTDIR\QuietOwl.exe"
-  ExecWait '"$INSTDIR\QuietOwl.exe" --register'
+  ; Quiet Owl lists itself as a browser only when the person asks for that in its settings.
+  ; Someone who did, and now installs to another folder, keeps working links.
+  ReadRegStr $3 HKCU "Software\Classes\QuietOwlURL\shell\open\command" ""
+  StrCmp $3 "" listed
+  StrCmp $3 '"$INSTDIR\QuietOwl.exe" "%1"' listed
+  WriteRegStr HKCU "Software\Classes\QuietOwlURL\shell\open\command" "" '"$INSTDIR\QuietOwl.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\QuietOwlURL\DefaultIcon" "" "$INSTDIR\QuietOwl.exe,0"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\QuietOwl\shell\open\command" "" '"$INSTDIR\QuietOwl.exe"'
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\QuietOwl\DefaultIcon" "" "$INSTDIR\QuietOwl.exe,0"
+  WriteRegStr HKCU "Software\Clients\StartMenuInternet\QuietOwl\Capabilities" "ApplicationIcon" "$INSTDIR\QuietOwl.exe,0"
+  listed:
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Quiet Owl" "Folder" "$INSTDIR"
   WriteRegStr HKCU "${UN}" "DisplayName" "Quiet Owl"
-  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.4.1"
+  WriteRegStr HKCU "${UN}" "DisplayVersion" "1.4.2"
   WriteRegStr HKCU "${UN}" "Publisher" "AYK Dev Arena"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\QuietOwl.exe"
   WriteRegStr HKCU "${UN}" "InstallLocation" "$INSTDIR"

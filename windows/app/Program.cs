@@ -12,8 +12,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyProduct("Quiet Owl")]
 [assembly: System.Reflection.AssemblyCompany("AYK Dev Arena")]
 [assembly: System.Reflection.AssemblyDescription("A quiet browser that blocks ads, trackers and scams")]
-[assembly: System.Reflection.AssemblyVersion("1.4.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.4.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.4.2.0")]
 [assembly: System.Reflection.AssemblyCopyright("GPL-3.0")]
 
 namespace QuietOwl {
@@ -22,7 +22,7 @@ namespace QuietOwl {
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
         [STAThread] static void Main(string[] a) {
-            if (a.Contains("--register")) { Register(Application.ExecutablePath); return; } if (a.Contains("--unregister")) { Unregister(); return; }
+            if (a.Contains("--unregister")) { Unregister(); return; }
             // Files are being replaced right now: step aside at once, and the installer opens Quiet Owl when it is done.
             Mutex setup; if (Mutex.TryOpenExisting("QuietOwlSetup", out setup)) { setup.Dispose(); using (var r = Registry.CurrentUser.CreateSubKey(@"Software\Quiet Owl")) r.SetValue("Reopen", 1); return; }
             string at = AppDomain.CurrentDomain.BaseDirectory; if (new[] { "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll", @"data\lists.txt", @"data\pages\app.html" }.Any(x => !File.Exists(Path.Combine(at, x)))) { MessageBox.Show("Some of Quiet Owl's files are missing. Please install it again. Your bookmarks and settings are kept.", "Quiet Owl", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
@@ -58,7 +58,7 @@ namespace QuietOwl {
         }
 
         const string ROOT = @"Software\Clients\StartMenuInternet\QuietOwl";
-        /** Lets Windows offer Quiet Owl as the default browser. For this Windows user only. */
+        /** Lets Windows offer Quiet Owl as the default browser. For this Windows user only, and only when they ask for it in Settings. */
         public static void Register(string exe) {
             string run = "\"" + exe + "\" \"%1\"", icon = exe + ",0"; Action<string, string, string> set = (k, n, v) => { using (var r = Registry.CurrentUser.CreateSubKey(k)) r.SetValue(n, v); };
             set(@"Software\Classes\QuietOwlURL", "", "Quiet Owl"); set(@"Software\Classes\QuietOwlURL", "URL Protocol", ""); set(@"Software\Classes\QuietOwlURL\DefaultIcon", "", icon); set(@"Software\Classes\QuietOwlURL\shell\open\command", "", run);
