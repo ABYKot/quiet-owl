@@ -6,3 +6,4 @@ Quiet Owl is GPLv3 (LICENSE.txt). It includes:
 - ZXing core (libs/zxing), Apache License 2.0
 - Instrument Sans, SIL Open Font License (assets/font/OFL.txt)
 - HaGeZi DNS blocklists, threat and fake-site feeds (assets/threats), GPLv3
+- Wallpaper pictures from Wikimedia Commons, all CC0 or public domain, free for any use. With thanks to Johannes Groll (Northern lights), Thomas Kelley (Hot air balloon), Fré Sonneveld (Blue hills), Nathan Anderson (Milky Way), Wil Stewart (Starlit lake), Jon Flobrant (Snowy forest), Alex Wong (Harbour lights), NASA, ESA and the Hubble Heritage Team (Orion Nebula), Kristine Weilert (Forest light), Daniel Delle Donne (Ocean sunrise), Sam Ferrara (Glacier), Red Morley Hewitt (Desert sunrise)

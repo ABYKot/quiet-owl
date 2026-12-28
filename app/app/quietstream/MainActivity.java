@@ -1106,16 +1106,16 @@ public class MainActivity extends Activity {
 
         LinearLayout h = Ui.row(this);
         TextView yt = Ui.title(this, "Your sites");
-        yt.setTextColor(onWall(Ui.TEXT));
+        yt.setTextColor(onWall(Ui.TEXT)); lit(yt);
         h.addView(yt, Ui.lp(0, -2, 1));
-        TextView ed = Ui.weight(Ui.text(this, editing ? "Done" : "Edit", 15, wall ? Ui.ACCENT : Ui.INK), 600);
+        TextView ed = lit(Ui.weight(Ui.text(this, editing ? "Done" : "Edit", 15, wall ? Ui.ACCENT : Ui.INK), 600));
         ed.setGravity(Gravity.CENTER);
         ed.setPadding(Ui.dp(this, 16), 0, 0, 0);
         ed.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { editing = !editing; showHome(); } });
         h.addView(ed, Ui.lp(-2, Ui.dp(this, 48), 0));
         c.addView(h, Ui.wide(this, 12));
         if (editing) {
-            TextView tip = Ui.text(this, "Hold and drag to move. Tap to rename or change the address.", 14, onWall(Ui.MUTED));
+            TextView tip = lit(Ui.text(this, "Hold and drag to move. Tap to rename or change the address.", 14, onWall(Ui.MUTED)));
             LinearLayout.LayoutParams tp = Ui.wide(this, 0);
             tp.bottomMargin = Ui.dp(this, 4);
             c.addView(tip, tp);
@@ -1154,7 +1154,7 @@ public class MainActivity extends Activity {
                 f.addView(x, new FrameLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28), Gravity.TOP | Gravity.END));
             }
             tile.addView(f, Ui.lp(z, z, 0));
-            TextView t = Ui.text(this, s == null ? "Add site" : s[0], 13, onWall(Ui.TEXT));
+            TextView t = lit(Ui.text(this, s == null ? "Add site" : s[0], 13, onWall(Ui.TEXT)));
             t.setGravity(Gravity.CENTER);
             t.setMaxLines(2);
             t.setEllipsize(TextUtils.TruncateAt.END);
@@ -1232,6 +1232,9 @@ public class MainActivity extends Activity {
     private String wallShown;
     private int onWall(int c) { return wall ? (c == Ui.MUTED ? 0xFFDFDCD5 : 0xFFFFFFFF) : c; }
 
+    /** Text straight on a picture gets a soft dark edge, so it reads over snow and branches too. */
+    private TextView lit(TextView t) { if (wall) t.setShadowLayer(Ui.dp(this, 4), 0, Ui.dp(this, 1), 0xE6000000); return t; }
+
     private void newWall() { if (!Ui.look(this).equals(themeUsed)) restyle(); firstHome = true; showHome(); }
 
     private void wallpaper() {
@@ -1260,16 +1263,17 @@ public class MainActivity extends Activity {
     private void homeRow(LinearLayout c, int icon, String s, String value) {
         LinearLayout r = Ui.row(this);
         r.setMinimumHeight(Ui.dp(this, 52));
+        if (wall) { r.setBackground(Ui.press(this, 0x73000000, 16)); r.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0); }
         r.addView(glyph(icon, onWall(Ui.MUTED)), Ui.lp(Ui.dp(this, 22), Ui.dp(this, 22), 0));
         TextView t = Ui.text(this, s, 15, onWall(Ui.MUTED));
         t.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
         r.addView(t, Ui.lp(0, -2, 1));
         if (value != null) {
             r.addView(Ui.weight(Ui.text(this, value, 15, value.equals("On") ? (wall ? Ui.ACCENT : Ui.INK) : onWall(Ui.TEXT)), 500));
-            r.setBackground(Ui.press(this, 0, 12));
+            if (!wall) r.setBackground(Ui.press(this, 0, 12));
             r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startActivity(new Intent(MainActivity.this, BlockerActivity.class)); } });
         }
-        c.addView(r, Ui.wide(this, 4));
+        c.addView(r, Ui.wide(this, wall ? 10 : 4));
     }
 
     private void continueCard(LinearLayout c) {
